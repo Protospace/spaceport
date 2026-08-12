@@ -236,6 +236,10 @@ def set_discourse_password(username, password, first_name, email):
         response = response.json()
         logger.info('Response: %s', response)
 
+        if not response.get('success', False):
+            logger.error('User creation failed, aborting')
+            abort(400)
+
         logger.info('Skipping set password')
         return True
 
@@ -294,7 +298,15 @@ def add_discourse_group_members(group_name, usernames):
     data = {
         'usernames': ','.join(usernames)
     }
-    discourse_api_put(url, data)
+
+    response = discourse_api_put(url, data)
+    response = response.json()
+    logger.info('Response: %s', response)
+
+    if response.get('success', False) != 'OK':
+        logger.error('Adding users to group failed, aborting')
+        abort(400)
+
     return True
 
 def remove_discourse_group_members(group_name, usernames):
@@ -327,7 +339,15 @@ def remove_discourse_group_members(group_name, usernames):
     data = {
         'usernames': ','.join(usernames)
     }
-    discourse_api_delete(url, data)
+
+    response = discourse_api_delete(url, data)
+    response = response.json()
+    logger.info('Response: %s', response)
+
+    if response.get('success', False) != 'OK':
+        logger.error('Removing users from group failed, aborting')
+        abort(400)
+
     return True
 
 def change_discourse_username(username, new_username):
@@ -345,7 +365,15 @@ def change_discourse_username(username, new_username):
     data = {
         'new_username': new_username,
     }
-    discourse_api_put(url, data)
+
+    response = discourse_api_put(url, data)
+    response = response.json()
+    logger.info('Response: %s', response)
+
+    if response.get('username', False) != new_username:
+        logger.error('Changing username failed, aborting')
+        abort(400)
+
     return True
 
 def delete_discourse_test_user(username):
@@ -371,6 +399,10 @@ def delete_discourse_test_user(username):
     response = discourse_api_delete(url, data)
     response = response.json()
     logger.info('Response: %s', response)
+
+    if not response.get('deleted', False):
+        logger.error('User deletion failed, aborting')
+        abort(400)
 
     logger.info('User deleted.')
     return True
