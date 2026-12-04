@@ -1896,6 +1896,10 @@ class ProtocoinViewSet(Base):
 
     @action(detail=False, methods=['get'])
     def transactions(self, request):
+        auth_token = request.META.get('HTTP_AUTHORIZATION', '')
+        if secrets.PROTOVAC_TOKEN and not constant_time_compare(auth_token, 'Bearer ' + secrets.PROTOVAC_TOKEN):
+            raise exceptions.PermissionDenied()
+
         transactions = models.Transaction.objects.exclude(protocoin=0).order_by('-date', '-id')
         total_protocoin = transactions.aggregate(Sum('protocoin'))['protocoin__sum'] or 0
 
