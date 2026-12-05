@@ -2,12 +2,19 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 from rest_framework import routers
+from rest_framework.permissions import AllowAny
 from dj_rest_auth.views import LogoutView
 
 from .api import views
 from . import secrets, settings
 
-router = routers.DefaultRouter()
+class AllowAnyRouter(routers.DefaultRouter):
+    class APIRootView(routers.DefaultRouter.APIRootView):
+        # set API route `/` permission to AllowAny
+        permission_classes = [AllowAny]
+
+
+router = AllowAnyRouter()
 router.register(r'door', views.DoorViewSet, basename='door')
 router.register(r'quiz', views.QuizViewSet, basename='quiz')
 router.register(r'todo', views.TodoViewSet, basename='todo')

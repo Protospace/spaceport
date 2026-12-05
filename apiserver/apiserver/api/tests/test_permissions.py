@@ -1,7 +1,8 @@
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase
 from django.urls import resolve
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.settings import api_settings
 from rest_framework.test import APIRequestFactory
 from rest_framework.views import APIView
 
@@ -9,8 +10,8 @@ from apiserver import secrets
 
 
 class RoutePermissionTests(SimpleTestCase):
-    # Routes with no view/action permission override use DRF's AllowAny default.
-    DEFAULT_ALLOW_ANY_ROUTES = [
+    # Routes that were public under the old default must now explicitly allow any.
+    PREVIOUS_DEFAULT_ALLOW_ANY_ROUTES = [
         ('GET', '/'),
         ('GET', '/door/'),
         ('POST', '/door/permission-card/seen/'),
@@ -85,8 +86,11 @@ class RoutePermissionTests(SimpleTestCase):
         request.user = AnonymousUser()
         self.assertTrue(permissions[0].has_permission(request, view), '{} {}'.format(method, path))
 
-    def test_default_allow_any_permission_is_covered_for_every_default_route(self):
-        routes = list(self.DEFAULT_ALLOW_ANY_ROUTES)
+    def test_default_permission_requires_authentication(self):
+        self.assertEqual(api_settings.DEFAULT_PERMISSION_CLASSES, [IsAuthenticated])
+
+    def test_previously_default_public_routes_explicitly_allow_any(self):
+        routes = list(self.PREVIOUS_DEFAULT_ALLOW_ANY_ROUTES)
         if secrets.IPN_RANDOM:
             routes.append(('POST', '/ipn/{}/'.format(secrets.IPN_RANDOM)))
 

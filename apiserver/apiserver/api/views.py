@@ -12,8 +12,8 @@ from django.core.files.base import File
 from django.core.cache import cache
 from django.utils.timezone import now
 from rest_framework import viewsets, views, mixins, generics, exceptions, status as drfstatus
-from rest_framework.decorators import action, api_view
-from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS, IsAuthenticatedOrReadOnly
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated, SAFE_METHODS, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from dj_rest_auth.views import PasswordChangeView, PasswordResetView, PasswordResetConfirmView, LoginView
 from dj_rest_auth.registration.views import RegisterView
@@ -942,6 +942,8 @@ class PingView(views.APIView):
 
 
 class DoorViewSet(viewsets.ViewSet, List):
+    permission_classes = [AllowAny]
+
     def list(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.DOOR_API_TOKEN:
@@ -996,6 +998,8 @@ class DoorViewSet(viewsets.ViewSet, List):
 
 
 class LockoutViewSet(viewsets.ViewSet, List):
+    permission_classes = [AllowAny]
+
     def list(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.DOOR_API_TOKEN:
@@ -1031,6 +1035,8 @@ class LockoutViewSet(viewsets.ViewSet, List):
 
 
 class IpnView(views.APIView):
+    permission_classes = [AllowAny]
+
     def post(self, request):
         try:
             utils_paypal.process_paypal_ipn(request.data)
@@ -1042,6 +1048,8 @@ class IpnView(views.APIView):
 
 
 class StatsViewSet(viewsets.ViewSet, List):
+    permission_classes = [AllowAny]
+
     def list(self, request):
         stats_keys = utils_stats.DEFAULTS.keys()
         cached_stats = cache.get_many(stats_keys)
@@ -1382,6 +1390,7 @@ class DrawingViewSet(Base, List, Create, Update):
 
 
 class MemberCountViewSet(Base, List):
+    permission_classes = [AllowAny]
     pagination_class = None
     serializer_class = serializers.MemberCountSerializer
 
@@ -1389,17 +1398,21 @@ class MemberCountViewSet(Base, List):
         return models.StatsMemberCount.objects.all()[::3]
 
 class SignupCountViewSet(Base, List):
+    permission_classes = [AllowAny]
     pagination_class = None
     queryset = models.StatsSignupCount.objects.all()
     serializer_class = serializers.SignupCountSerializer
 
 class SpaceActivityViewSet(Base, List):
+    permission_classes = [AllowAny]
     pagination_class = None
     queryset = models.StatsSpaceActivity.objects.all()
     serializer_class = serializers.SpaceActivitySerializer
 
 
 class BackupView(views.APIView):
+    permission_classes = [AllowAny]
+
     def get(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         auth_token = auth_token.replace('Bearer ', '')
@@ -1749,7 +1762,7 @@ class ProtocoinViewSet(Base):
         return current_classes
 
 
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=['get'], permission_classes=[AllowAny])
     def card_vend_balance(self, request, pk=None):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.VEND_API_TOKEN:
@@ -1779,7 +1792,7 @@ class ProtocoinViewSet(Base):
 
         return Response(res)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def printer_balance(self, request, pk=None):
         #auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         #if secrets.VEND_API_TOKEN and auth_token != 'Bearer ' + secrets.VEND_API_TOKEN:
@@ -1811,7 +1824,7 @@ class ProtocoinViewSet(Base):
         )
         return Response(res)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['post'], permission_classes=[AllowAny])
     def card_vend_request(self, request, pk=None):
         try:
             with transaction.atomic():
@@ -1906,7 +1919,7 @@ class ProtocoinViewSet(Base):
         except OperationalError:
             self.card_vend_request(request, pk)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def transactions(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.PROTOVAC_TOKEN:
@@ -1925,7 +1938,7 @@ class ProtocoinViewSet(Base):
         )
         return Response(res)
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def printer_report(self, request, pk=None):
         try:
             with transaction.atomic():
@@ -2086,7 +2099,7 @@ class ProtocoinViewSet(Base):
         except OperationalError:
             self.printer_report(request, pk)
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def cups_printer_report(self, request, pk=None):
         try:
             with transaction.atomic():
@@ -2182,7 +2195,7 @@ class ProtocoinViewSet(Base):
 
 
 class PinballViewSet(Base):
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def score(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.PINBALL_API_TOKEN:
@@ -2234,7 +2247,7 @@ class PinballViewSet(Base):
 
         return Response(200)
 
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=['get'], permission_classes=[AllowAny])
     def get_name(self, request, pk=None):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.PINBALL_API_TOKEN:
@@ -2278,7 +2291,7 @@ class PinballViewSet(Base):
         )
         return Response(res)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(
@@ -2296,7 +2309,7 @@ class PinballViewSet(Base):
 
         return Response(scores)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def monthly_high_scores(self, request):
         now = utils.now_local_tz()
         current_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -2319,7 +2332,7 @@ class PinballViewSet(Base):
 
 
 class HostingViewSet(Base):
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def offer(self, request):
         auth_token = request.META.get('HTTP_AUTHORIZATION', '')
         if not secrets.VANGUARD_API_TOKEN:
@@ -2400,7 +2413,7 @@ class HostingViewSet(Base):
 
         return Response(200)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(
@@ -2418,7 +2431,7 @@ class HostingViewSet(Base):
 
         return Response(hours)
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def monthly_high_scores(self, request):
         now = utils.now_local_tz()
         current_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -2441,7 +2454,7 @@ class HostingViewSet(Base):
 
 
 class SignupHelperViewSet(Base):
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(
@@ -2462,7 +2475,7 @@ class SignupHelperViewSet(Base):
 
 
 class TodoViewSet(viewsets.ViewSet):
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def tasks(self, request):
         try:
             project = request.query_params['project']
@@ -2476,7 +2489,7 @@ class TodoViewSet(viewsets.ViewSet):
             logger.exception('Problem getting tasks: {} - {}'.format(e.__class__.__name__, str(e)))
             raise exceptions.ValidationError(dict(non_field_errors=str(e)))
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[AllowAny])
     def out_of_stock(self, request):
         try:
             item = request.data['item']
@@ -2700,6 +2713,8 @@ class ToolsViewSet(Base, Create, Destroy):
         return Response([{'value': item.split(' ', 1)[0], 'text': item.split(' ', 1)[1]} for item in categories])
 
 class OIDCAuthView(views.APIView, AuthorizeView):
+    permission_classes = [AllowAny]
+
     def get(self, request, *args, **kwargs):
         try:
             r = super().get(request, args, kwargs)
@@ -2740,5 +2755,6 @@ class OIDCAuthView(views.APIView, AuthorizeView):
             return Response({'error': msg}, status=drfstatus.HTTP_500_INTERNAL_SERVER_ERROR)
 
 @api_view()
+@permission_classes([AllowAny])
 def null_view(request, *args, **kwargs):
     raise Http404
