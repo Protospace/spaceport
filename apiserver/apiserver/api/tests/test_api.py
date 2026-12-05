@@ -1767,6 +1767,21 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(emailed.status_code, status.HTTP_200_OK)
         send_ical.assert_called_once()
 
+    def test_printer_balance_requires_configured_valid_token(self):
+        url = '/protocoin/printer_balance/'
+        with patch('apiserver.api.views.secrets.PRINTER_API_TOKEN', ''):
+            unconfigured = self.client.get(url, HTTP_AUTHORIZATION='')
+        self.assertEqual(unconfigured.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        with patch('apiserver.api.views.secrets.PRINTER_API_TOKEN', 'printer-balance-token'):
+            missing_token = self.client.get(url, HTTP_AUTHORIZATION='')
+            invalid_token = self.client.get(url, HTTP_AUTHORIZATION='Bearer wrong')
+            valid_token = self.client.get(url, HTTP_AUTHORIZATION='Bearer printer-balance-token')
+
+        self.assertEqual(missing_token.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(invalid_token.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(valid_token.status_code, status.HTTP_200_OK)
+
     def test_protocoin_printer_and_balance_routes(self):
         card = models.Card.objects.create(user=self.user, card_number='vend-balance-card')
         models.Transaction.objects.create(

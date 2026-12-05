@@ -1804,9 +1804,11 @@ class ProtocoinViewSet(Base):
 
     @action(detail=False, methods=['get'], permission_classes=[AllowAny])
     def printer_balance(self, request, pk=None):
-        #auth_token = request.META.get('HTTP_AUTHORIZATION', '')
-        #if secrets.VEND_API_TOKEN and auth_token != 'Bearer ' + secrets.VEND_API_TOKEN:
-        #    raise exceptions.PermissionDenied()
+        auth_token = request.META.get('HTTP_AUTHORIZATION', '')
+        if not secrets.PRINTER_API_TOKEN:
+            return HttpResponse(status=503)
+        if not constant_time_compare(auth_token, 'Bearer ' + secrets.PRINTER_API_TOKEN):
+            raise exceptions.PermissionDenied()
 
         track = cache.get('track', {})
         track_graphics_computer = track.get('ARTEMUS', None)
