@@ -41,12 +41,12 @@ class Command(BaseCommand):
             )
 
             path_name = str(uuid4())
-
-            full_name = os.path.join(settings.BACKUP_FOLDER, path_name, file_name)
+            backup_dir = os.path.join(settings.BACKUP_FOLDER, path_name)
+            full_name = os.path.join(backup_dir, file_name)
 
             mkdir_command = [
                 'mkdir',
-                os.path.join(settings.BACKUP_FOLDER, path_name),
+                backup_dir,
             ]
 
             tar_command = [
@@ -59,6 +59,7 @@ class Command(BaseCommand):
             ]
 
             subprocess.run(mkdir_command, check=True)
+            os.chmod(backup_dir, 0o700)
             subprocess.run(tar_command, check=True)
 
             cache.set(user['cache_key'], path_name + '/' + file_name)

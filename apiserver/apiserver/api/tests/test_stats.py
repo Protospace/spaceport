@@ -474,6 +474,8 @@ class StatsTests(TestCase):
             self.assertIsNone(cache.get('canary-backup-path'))
             archive_path = os.path.join(backup_dir, relative_path)
             self.assertTrue(os.path.isfile(archive_path))
+            backup_subdir = os.path.dirname(archive_path)
+            self.assertEqual(os.stat(backup_subdir).st_mode & 0o777, 0o700)
             with tarfile.open(archive_path, 'r:gz') as archive:
                 self.assertIn('data/fixture.txt', archive.getnames())
                 extracted = archive.extractfile('data/fixture.txt')
