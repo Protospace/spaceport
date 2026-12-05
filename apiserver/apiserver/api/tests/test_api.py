@@ -1,5 +1,7 @@
 import base64
 import io
+import os
+import tempfile
 import requests
 from datetime import timedelta
 from decimal import Decimal
@@ -1705,6 +1707,25 @@ class AdditionalRouteTests(APITestCase):
             photo = self.client.get('/members/{}/card_photo/'.format(self.other_member.id))
         self.assertEqual(photo.status_code, status.HTTP_200_OK)
         self.assertEqual(photo['Content-Disposition'], 'inline; filename="card.jpg"')
+
+        missing_forms = self.client.get('/members/{}/member_forms/'.format(self.other_member.id))
+        self.assertEqual(missing_forms.status_code, status.HTTP_404_NOT_FOUND)
+
+        with tempfile.TemporaryDirectory() as forms_folder:
+            form_name = 'member-form.pdf'
+            with open(os.path.join(forms_folder, form_name), 'wb') as form_file:
+                form_file.write(b'%PDF-test form')
+            self.other_member.member_forms = form_name
+            self.other_member.save(update_fields=['member_forms'])
+
+            with patch('apiserver.api.views.utils.MEMBER_FORMS_FOLDER', forms_folder):
+                forms = self.client.get('/members/{}/member_forms/'.format(self.other_member.id))
+
+            self.assertEqual(forms.status_code, status.HTTP_200_OK)
+            self.assertEqual(forms['Content-Type'], 'application/pdf')
+            self.assertEqual(forms['Content-Disposition'], 'inline; filename="member_forms.pdf"')
+            self.assertEqual(forms['Cache-Control'], 'private, no-store')
+            self.assertEqual(b''.join(forms.streaming_content), b'%PDF-test form')
 
         transaction = models.Transaction.objects.create(
             user=self.user, amount=Decimal('5.00'), category='Donation',

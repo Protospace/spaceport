@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import './light.css';
 import { Button, Checkbox, Dimmer, Form, Message, Header, Icon, Image, Segment, Table, List, ListItem } from 'semantic-ui-react';
 import moment from 'moment-timezone';
-import { statusColor, BasicTable, staticUrl, requester, DISPLAY_TIMEZONE } from './utils.js';
+import { statusColor, BasicTable, apiUrl, requester, openAuthenticatedFile, DISPLAY_TIMEZONE } from './utils.js';
 import { TrainingList } from './Training.js';
 
 function AdminCardDetail(props) {
@@ -642,7 +642,12 @@ export function AdminMemberInfo(props) {
 			</p>
 
 			{member.member_forms && <p>
-				<a href={staticUrl + '/' + member.member_forms} target='_blank'>
+				<a
+					href={`${apiUrl}/members/${member.id}/member_forms/`}
+					target='_blank'
+					rel='noopener noreferrer'
+					onClick={e => openAuthenticatedFile(e, `/members/${member.id}/member_forms/`, props.token)}
+				>
 					View application forms
 				</a>
 			</p>}

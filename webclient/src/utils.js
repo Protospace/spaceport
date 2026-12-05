@@ -145,6 +145,28 @@ export const requester = (route, method, token, data, signal=null) => {
 	});
 }
 
+export const openAuthenticatedFile = (event, route, token) => {
+	event.preventDefault();
+	const fileWindow = window.open('', '_blank');
+	if (!fileWindow) {
+		window.alert('Allow pop-ups to view this file.');
+		return;
+	}
+	fileWindow.opener = null;
+
+	requester(route, 'GET', token)
+	.then(response => response.blob())
+	.then(blob => {
+		const fileUrl = URL.createObjectURL(blob);
+		fileWindow.location.href = fileUrl;
+		window.setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+	})
+	.catch(error => {
+		console.log(error);
+		fileWindow.close();
+	});
+};
+
 // from: https://usehooks.com/useWindowSize/
 export function useWindowSize() {
 	const [windowSize, setWindowSize] = useState({

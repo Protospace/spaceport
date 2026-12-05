@@ -4,7 +4,7 @@ import moment from 'moment-timezone';
 import QRCode from 'react-qr-code';
 import './light.css';
 import { Button, Container, Divider, Grid, Header, Icon, Image, Message, Popup, Segment, Table } from 'semantic-ui-react';
-import { statusColor, BasicTable, staticUrl, requester, isAdmin, DISPLAY_TIMEZONE } from './utils.js';
+import { statusColor, BasicTable, apiUrl, staticUrl, requester, openAuthenticatedFile, isAdmin, DISPLAY_TIMEZONE } from './utils.js';
 import { LoginForm, SignupForm } from './LoginSignup.js';
 import { AccountForm } from './Account.js';
 import { VestaboardForm, SignForm } from './Sign.js';
@@ -224,8 +224,13 @@ function MemberInfo(props) {
 				</Table.Body>
 			</BasicTable>
 
-			{!!lastTrans.length && <p>
-				<a href={staticUrl + '/' + member.member_forms} target='_blank'>
+			{!!lastTrans.length && member.member_forms && <p>
+				<a
+					href={`${apiUrl}/members/${member.id}/member_forms/`}
+					target='_blank'
+					rel='noopener noreferrer'
+					onClick={e => openAuthenticatedFile(e, `/members/${member.id}/member_forms/`, props.token)}
+				>
 					View application forms
 				</a>
 			</p>}
@@ -398,7 +403,12 @@ export function Home(props) {
 								{!user.transactions.length && <Message>
 									<Message.Header>Welcome, new member!</Message.Header>
 									<p>
-										<a href={staticUrl + '/' + user.member.member_forms} target='_blank'>
+										<a
+											href={`${apiUrl}/members/${user.member.id}/member_forms/`}
+											target='_blank'
+											rel='noopener noreferrer'
+											onClick={e => openAuthenticatedFile(e, `/members/${user.member.id}/member_forms/`, token)}
+										>
 											View your application forms.
 										</a>
 									</p>
@@ -413,7 +423,7 @@ export function Home(props) {
 									</p>
 								}
 
-								<MemberInfo user={user} />
+								<MemberInfo user={user} token={token} />
 							</>
 						:
 							<AccountForm {...props} isSignup={true} />

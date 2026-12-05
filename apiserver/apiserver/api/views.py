@@ -359,6 +359,36 @@ class MemberViewSet(Base, Retrieve, Update):
         card_photo = utils.gen_card_photo(member)
         return FileResponse(card_photo, filename='card.jpg')
 
+    @action(detail=True, methods=['get'])
+    def member_forms(self, request, pk=None):
+        member = self.get_object()
+        if not member.member_forms:
+            raise Http404
+
+        forms_root = Path(utils.MEMBER_FORMS_FOLDER).resolve()
+        try:
+            forms_file = (forms_root / member.member_forms).resolve()
+            forms_file.relative_to(forms_root)
+        except (OSError, TypeError, ValueError, RuntimeError):
+            raise Http404
+
+        if not forms_file.is_file():
+            raise Http404
+
+        try:
+            forms_stream = forms_file.open('rb')
+        except OSError:
+            logger.exception('Unable to open member forms PDF: %s', forms_file)
+            raise Http404
+
+        response = FileResponse(
+            forms_stream,
+            filename='member_form.pdf',
+            content_type='application/pdf',
+        )
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
 
 class CardViewSet(Base, Create, Retrieve, Update):
     permission_classes = [AllowMetadata | IsAdmin | IsVetter]
