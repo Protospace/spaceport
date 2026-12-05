@@ -998,6 +998,41 @@ class AdditionalRouteTests(APITestCase):
         cache.clear()
         self.client.force_authenticate(user=self.user)
 
+    def test_door_routes_fail_closed_when_token_is_unset(self):
+        card = models.Card.objects.create(
+            user=self.user, card_number='unset-token-card', active_status='card_active',
+        )
+
+        with patch('apiserver.api.views.secrets.DOOR_API_TOKEN', ''):
+            door = self.client.get('/door/')
+            lockout = self.client.get('/lockout/')
+            seen = self.client.post('/door/{}/seen/'.format(card.card_number))
+
+        self.assertEqual(door.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+        self.assertEqual(lockout.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+        self.assertEqual(seen.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+        card.refresh_from_db()
+        self.assertIsNone(card.last_seen)
+
+    def test_other_api_token_routes_fail_closed_when_token_is_unset(self):
+        cases = [
+            ('ALARM_API_TOKEN', 'post', '/stats/alarm/'),
+            ('VEND_API_TOKEN', 'get', '/protocoin/unset-token-card/card_vend_balance/'),
+            ('VEND_API_TOKEN', 'post', '/protocoin/unset-token-card/card_vend_request/'),
+            ('PROTOVAC_TOKEN', 'get', '/protocoin/transactions/'),
+            ('PRINTER_API_TOKEN', 'post', '/protocoin/printer_report/'),
+            ('PRINTER_API_TOKEN', 'post', '/protocoin/cups_printer_report/'),
+            ('PINBALL_API_TOKEN', 'post', '/pinball/score/'),
+            ('PINBALL_API_TOKEN', 'get', '/pinball/1/get_name/'),
+            ('VANGUARD_API_TOKEN', 'post', '/hosting/offer/'),
+        ]
+
+        for token_name, method, path in cases:
+            with self.subTest(token=token_name, path=path):
+                with patch('apiserver.api.views.secrets.' + token_name, ''):
+                    response = getattr(self.client, method)(path)
+                self.assertEqual(response.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+
     def make_course_session(self, **session_fields):
         course = models.Course.objects.create(name='Route test course')
         fields = dict(
