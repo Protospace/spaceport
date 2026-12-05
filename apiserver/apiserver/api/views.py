@@ -1,4 +1,6 @@
 import logging
+from pathlib import Path
+
 logger = logging.getLogger(__name__)
 
 from django.contrib.auth.models import User, Group
@@ -1444,13 +1446,30 @@ class BackupViewSet(viewsets.ViewSet):
             logger.error(msg)
             return Response(msg, status=503)
 
-        backup_url = 'https://static.{}/backups/{}'.format(
-            settings.PRODUCTION_HOST,
-            backup_path,
-        )
-        cache.set(backup_user['name'], datetime.datetime.now())
+        backup_root = Path(settings.BACKUP_FOLDER).resolve()
+        try:
+            backup_file = (backup_root / backup_path).resolve()
+            backup_file.relative_to(backup_root)
+        except (OSError, TypeError, ValueError, RuntimeError):
+            raise Http404
 
-        return redirect(backup_url)
+        if not backup_file.is_file():
+            logger.error('Backup file not found: %s', backup_file)
+            raise Http404
+
+        try:
+            backup_stream = backup_file.open('rb')
+        except OSError:
+            logger.exception('Unable to open backup file: %s', backup_file)
+            raise Http404
+
+        cache.set(backup_user['name'], datetime.datetime.now())
+        return FileResponse(
+            backup_stream,
+            as_attachment=True,
+            filename=backup_file.name,
+            content_type='application/gzip',
+        )
 
     @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsAdmin])
     def history(self, request):

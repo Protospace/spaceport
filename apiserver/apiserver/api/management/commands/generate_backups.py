@@ -7,17 +7,9 @@ from apiserver import secrets, settings
 from apiserver.api import models
 
 from uuid import uuid4
+import os
 import subprocess
 import time
-
-if settings.DEBUG:
-    API_FOLDER = '.'
-    DATA_FOLDER = './data'
-    BACKUP_FOLDER = './backups'
-else:
-    API_FOLDER = '/opt/spaceport/apiserver'
-    DATA_FOLDER = '/opt/spaceport/apiserver/data'
-    BACKUP_FOLDER = '/opt/spaceport/apiserver/backups'
 
 backup_id_string = lambda x: '{}\t{}\t{}'.format(
     str(now()), x['name'], x['backup_id'],
@@ -36,9 +28,9 @@ class Command(BaseCommand):
                 id=0,
                 defaults=dict(backup_id=backup_id_string(user)),
             )
-            with open(DATA_FOLDER + '/backup_user.txt', 'w') as f:
+            with open(os.path.join(settings.DATA_FOLDER, 'backup_user.txt'), 'w') as f:
                 f.write(user['name'] + '\n')
-            with open(DATA_FOLDER + '/static/123e4567-e89b-12d3-a456-426655440000.jpg', 'w') as f:
+            with open(os.path.join(settings.DATA_FOLDER, 'static/123e4567-e89b-12d3-a456-426655440000.jpg'), 'w') as f:
                 f.write(backup_id_string(user) + '\n')
 
             if user['name'] == 'null':  # reset the canaries for data-at-rest
@@ -50,15 +42,11 @@ class Command(BaseCommand):
 
             path_name = str(uuid4())
 
-            full_name = '{}/{}/{}'.format(
-                BACKUP_FOLDER,
-                path_name,
-                file_name,
-            )
+            full_name = os.path.join(settings.BACKUP_FOLDER, path_name, file_name)
 
             mkdir_command = [
                 'mkdir',
-                BACKUP_FOLDER + '/' + path_name,
+                os.path.join(settings.BACKUP_FOLDER, path_name),
             ]
 
             tar_command = [
@@ -66,7 +54,7 @@ class Command(BaseCommand):
                 '-czf',
                 full_name,
                 '--directory',
-                API_FOLDER,
+                settings.API_FOLDER,
                 'data/',
             ]
 

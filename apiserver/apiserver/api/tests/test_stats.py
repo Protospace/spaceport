@@ -463,9 +463,9 @@ class StatsTests(TestCase):
                 data_file.write('backup fixture contents')
 
             with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True), \
-                 patch.object(generate_backups, 'API_FOLDER', api_dir), \
-                 patch.object(generate_backups, 'DATA_FOLDER', data_dir), \
-                 patch.object(generate_backups, 'BACKUP_FOLDER', backup_dir):
+                 patch.object(settings, 'API_FOLDER', api_dir), \
+                 patch.object(settings, 'DATA_FOLDER', data_dir), \
+                 patch.object(settings, 'BACKUP_FOLDER', backup_dir):
                 call_command('generate_backups')
 
             self.assertTrue(models.MetaInfo.objects.filter(id=0).exists())
@@ -479,7 +479,7 @@ class StatsTests(TestCase):
                 extracted = archive.extractfile('data/fixture.txt')
                 self.assertEqual(extracted.read(), b'backup fixture contents')
 
-    def test_backup_route_download_redirect_and_records_download_time(self):
+    def test_backup_route_serves_file_and_records_download_time(self):
         today = now().date()
         tokens = {
             'download-token': {
@@ -488,21 +488,26 @@ class StatsTests(TestCase):
                 'cache_key': 'stats-backup-path',
             },
         }
-        cache.set('stats-backup-path', 'abc/spaceport-backup-{}.tar.gz'.format(today))
+        relative_path = 'abc/spaceport-backup-{}.tar.gz'.format(today)
 
-        with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True), \
-             patch.object(settings, 'PRODUCTION_HOST', 'example.test'):
-            response = self.client.get(
-                reverse('backup-list'),
-                HTTP_AUTHORIZATION='Bearer download-token',
-            )
-            self.assertEqual(response.status_code, status.HTTP_302_FOUND)
-            self.assertEqual(
-                response['Location'],
-                'https://static.example.test/backups/abc/spaceport-backup-{}.tar.gz'.format(today),
-            )
+        with tempfile.TemporaryDirectory() as backup_dir:
+            archive_path = os.path.join(backup_dir, relative_path)
+            os.makedirs(os.path.dirname(archive_path))
+            with open(archive_path, 'wb') as archive:
+                archive.write(b'backup archive contents')
+            cache.set('stats-backup-path', relative_path)
 
-            listing = self.client.get(reverse('backup-history'))
+            with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True), \
+                 patch.object(settings, 'BACKUP_FOLDER', backup_dir):
+                response = self.client.get(
+                    reverse('backup-list'),
+                    HTTP_AUTHORIZATION='Bearer download-token',
+                )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIn('attachment;', response['Content-Disposition'])
+                self.assertEqual(b''.join(response.streaming_content), b'backup archive contents')
+
+                listing = self.client.get(reverse('backup-history'))
 
         self.assertEqual(listing.status_code, status.HTTP_200_OK)
         self.assertEqual(listing.data[0]['backup_user'], 'stats.backup')
@@ -569,3 +574,11 @@ class StatsTests(TestCase):
                 HTTP_AUTHORIZATION='Bearer valid-token',
             )
             self.assertEqual(stale.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+            today = now().date()
+            cache.set('stats-backup-path', '../spaceport-backup-{}.tar.gz'.format(today))
+            traversal = self.client.get(
+                reverse('backup-list'),
+                HTTP_AUTHORIZATION='Bearer valid-token',
+            )
+            self.assertEqual(traversal.status_code, status.HTTP_404_NOT_FOUND)

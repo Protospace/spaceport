@@ -30,6 +30,15 @@ DEBUG_ENV = os.environ.get('DEBUG', '').lower() in ('1', 'true', 'yes')
 BINDALL_ENV = os.environ.get('BINDALL', '').lower() in ('1', 'true', 'yes')
 DEBUG = DEBUG_ENV or False
 
+if DEBUG:
+    API_FOLDER = BASE_DIR
+    DATA_FOLDER = os.path.join(BASE_DIR, 'data')
+    BACKUP_FOLDER = os.path.join(BASE_DIR, 'backups')
+else:
+    API_FOLDER = '/opt/spaceport/apiserver'
+    DATA_FOLDER = '/opt/spaceport/apiserver/data'
+    BACKUP_FOLDER = '/opt/spaceport/apiserver/backups'
+
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = getattr(secrets, 'DJANGO_SECRET_KEY', None) or os.environ.get('DJANGO_SECRET_KEY')
 
