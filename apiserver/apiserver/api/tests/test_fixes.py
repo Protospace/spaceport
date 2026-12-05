@@ -707,21 +707,22 @@ class RegressionFixTests(TestCase):
         )
 
     def test_pinball_scores_must_end_in_zero_and_updates_are_idempotent(self):
-        with patch.object(secrets, 'PINBALL_API_TOKEN', ''):
+        with patch.object(secrets, 'PINBALL_API_TOKEN', 'pinball-test-token'):
+            headers = {'HTTP_AUTHORIZATION': 'Bearer pinball-test-token'}
             invalid = self.client.post('/pinball/score/', {
                 'game_id': 501,
                 'player': 1,
                 'score': 12345,
-            }, format='json')
+            }, format='json', **headers)
             self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
             self.assertFalse(models.PinballScore.objects.exists())
 
             valid_payload = {'game_id': 501, 'player': 1, 'score': 12340}
-            first = self.client.post('/pinball/score/', valid_payload, format='json')
+            first = self.client.post('/pinball/score/', valid_payload, format='json', **headers)
             self.assertEqual(first.status_code, status.HTTP_200_OK)
 
             valid_payload['score'] = 67890
-            second = self.client.post('/pinball/score/', valid_payload, format='json')
+            second = self.client.post('/pinball/score/', valid_payload, format='json', **headers)
 
         self.assertEqual(second.status_code, status.HTTP_200_OK)
         self.assertEqual(models.PinballScore.objects.count(), 1)

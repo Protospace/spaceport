@@ -997,6 +997,14 @@ class AdditionalRouteTests(APITestCase):
     def setUp(self):
         cache.clear()
         self.client.force_authenticate(user=self.user)
+        for token_name in (
+            'ALARM_API_TOKEN', 'VEND_API_TOKEN', 'PROTOVAC_TOKEN',
+            'PRINTER_API_TOKEN', 'PINBALL_API_TOKEN', 'VANGUARD_API_TOKEN',
+        ):
+            token_patcher = patch('apiserver.api.views.secrets.' + token_name, 'test-api-token')
+            token_patcher.start()
+            self.addCleanup(token_patcher.stop)
+        self.client.defaults['HTTP_AUTHORIZATION'] = 'Bearer test-api-token'
 
     def test_door_routes_fail_closed_when_token_is_unset(self):
         card = models.Card.objects.create(
@@ -1008,9 +1016,9 @@ class AdditionalRouteTests(APITestCase):
             lockout = self.client.get('/lockout/')
             seen = self.client.post('/door/{}/seen/'.format(card.card_number))
 
-        self.assertEqual(door.status_code, status.HTTP_501_NOT_IMPLEMENTED)
-        self.assertEqual(lockout.status_code, status.HTTP_501_NOT_IMPLEMENTED)
-        self.assertEqual(seen.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+        self.assertEqual(door.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(lockout.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(seen.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
         card.refresh_from_db()
         self.assertIsNone(card.last_seen)
 
@@ -1031,7 +1039,7 @@ class AdditionalRouteTests(APITestCase):
             with self.subTest(token=token_name, path=path):
                 with patch('apiserver.api.views.secrets.' + token_name, ''):
                     response = getattr(self.client, method)(path)
-                self.assertEqual(response.status_code, status.HTTP_501_NOT_IMPLEMENTED)
+                self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     def make_course_session(self, **session_fields):
         course = models.Course.objects.create(name='Route test course')
