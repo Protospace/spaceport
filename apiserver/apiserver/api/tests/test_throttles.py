@@ -100,3 +100,6 @@ class CredentialThrottleTests(SimpleTestCase):
 
         self.assertEqual(first.status_code, 400)
         self.assertEqual(second.status_code, 429)
+        self.assertIn('non_field_errors', second.data)
+        self.assertNotIn('detail', second.data)
+        self.assertEqual(second.data['non_field_errors'], ['Too many requests.'])

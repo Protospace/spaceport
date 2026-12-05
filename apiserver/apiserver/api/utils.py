@@ -6,7 +6,7 @@ import json
 import requests
 import time
 from datetime import datetime, timedelta
-from rest_framework.exceptions import NotAuthenticated, ValidationError
+from rest_framework.exceptions import NotAuthenticated, Throttled, ValidationError
 from rest_framework.views import exception_handler
 from dateutil import relativedelta
 from uuid import uuid4
@@ -534,6 +534,9 @@ def gen_member_forms(member):
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is not None:
+        if isinstance(exc, Throttled):
+            response.data = {'non_field_errors': ['Too many requests.']}
+
         request = context.get('request')
         is_unauthenticated_user_request = (
             isinstance(exc, NotAuthenticated)
