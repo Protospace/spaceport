@@ -34,6 +34,16 @@ import binascii
 import requests
 
 from . import models, serializers, utils, utils_paypal, utils_stats, utils_ldap, utils_email, utils_mediawiki, utils_todo
+from .throttles import (
+    LoggingThrottle,
+    LoginIPThrottle,
+    LoginIdentifierThrottle,
+    PasswordResetIPThrottle,
+    PasswordResetEmailThrottle,
+    PasswordResetConfirmIPThrottle,
+    PasswordChangeUserThrottle,
+    RegistrationIPThrottle,
+)
 from .permissions import (
     is_admin_director,
     AllowMetadata,
@@ -2666,22 +2676,28 @@ class StorageSpaceViewSet(Base, List, Retrieve, Update):
 
 class RegistrationView(RegisterView):
     serializer_class = serializers.MyRegisterSerializer
+    throttle_classes = [LoggingThrottle, RegistrationIPThrottle]
 
 class PasswordChangeView(PasswordChangeView):
     permission_classes = [AllowMetadata | IsAuthenticated]
     serializer_class = serializers.MyPasswordChangeSerializer
+    throttle_classes = [LoggingThrottle, PasswordChangeUserThrottle]
 
 class PasswordResetView(PasswordResetView):
     serializer_class = serializers.MyPasswordResetSerializer
+    throttle_classes = [LoggingThrottle, PasswordResetIPThrottle, PasswordResetEmailThrottle]
 
 class PasswordResetConfirmView(PasswordResetConfirmView):
     serializer_class = serializers.MyPasswordResetConfirmSerializer
+    throttle_classes = [LoggingThrottle, PasswordResetConfirmIPThrottle]
 
 class SpaceportAuthView(LoginView):
     serializer_class = serializers.SpaceportAuthSerializer
+    throttle_classes = [LoggingThrottle, LoginIPThrottle, LoginIdentifierThrottle]
 
 class MyLoginView(LoginView):
     serializer_class = serializers.MyLoginSerializer
+    throttle_classes = [LoggingThrottle, LoginIPThrottle, LoginIdentifierThrottle]
 
 class ToolsViewSet(Base, Create, Destroy):
     permission_classes = [AllowMetadata | IsAuthenticated]

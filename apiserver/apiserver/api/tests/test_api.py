@@ -66,6 +66,11 @@ class RoleBasedTests(APITestCase):
         from unittest.mock import patch
         patcher = patch('apiserver.api.utils.gen_member_forms')
         patcher.start()
+        registration_throttle_patcher = patch(
+            'apiserver.api.throttles.RegistrationIPThrottle.allow_request',
+            return_value=True,
+        )
+        registration_throttle_patcher.start()
 
         for i, combo in enumerate(combinations):
             if i == 0:
@@ -140,6 +145,16 @@ class RoleBasedTests(APITestCase):
             cls.transactions.append(tx)
 
         patcher.stop()
+        registration_throttle_patcher.stop()
+
+    def setUp(self):
+        from unittest.mock import patch
+        registration_throttle_patcher = patch(
+            'apiserver.api.throttles.RegistrationIPThrottle.allow_request',
+            return_value=True,
+        )
+        registration_throttle_patcher.start()
+        self.addCleanup(registration_throttle_patcher.stop)
 
     def test_success(self):
         """Ensure we can create a new account object."""

@@ -234,6 +234,15 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': DEFAULT_RENDERER_CLASSES,
     'DEFAULT_AUTHENTICATION_CLASSES': DEFAULT_AUTHENTICATION_CLASSES,
     'DEFAULT_THROTTLE_CLASSES': ['apiserver.api.throttles.LoggingThrottle'],
+    'DEFAULT_THROTTLE_RATES': {
+        'login_ip': '10/min',
+        'login_identifier': '15/hour',
+        'password_reset_ip': '5/hour',
+        'password_reset_email': '3/hour',
+        'password_reset_confirm_ip': '10/hour',
+        'password_change': '10/hour',
+        'registration_ip': '15/hour',
+    },
     'EXCEPTION_HANDLER': 'apiserver.api.utils.custom_exception_handler'
 }
 

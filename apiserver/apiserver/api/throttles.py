@@ -1,7 +1,12 @@
 import logging
+
+from django.conf import settings
+from django.utils.crypto import salted_hmac
+from rest_framework import throttling
+from rest_framework.exceptions import ParseError, UnsupportedMediaType
+
 logger = logging.getLogger(__name__)
 
-from rest_framework import throttling
 
 class LoggingThrottle(throttling.BaseThrottle):
     def allow_request(self, request, view):
@@ -65,3 +70,70 @@ class LoggingThrottle(throttling.BaseThrottle):
 
         logging.info('%s %s | User: %s | Data: %s', method, path, user, data)
         return True
+
+
+class IPScopedRateThrottle(throttling.SimpleRateThrottle):
+    """Rate-limit by client IP regardless of authentication state."""
+
+    def get_ident(self, request):
+        # Nginx overwrites X-Real-IP directly; use it for the actual client address.
+        return request.META.get('HTTP_X_REAL_IP') or super().get_ident(request)
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': self.get_ident(request),
+        }
+
+
+class IdentifierRateThrottle(throttling.SimpleRateThrottle):
+    """Rate-limit a submitted account identifier (username or email), hash before storing."""
+
+    identifier_field = None
+
+    def get_cache_key(self, request, view):
+        try:
+            value = request.data.get(self.identifier_field)
+            identifier = value.strip().casefold()
+        except (ParseError, UnsupportedMediaType, AttributeError):
+            return None
+
+        hashed_identifier = salted_hmac(
+            'apiserver.api.throttles.{}'.format(self.scope),
+            identifier,
+            secret=settings.SECRET_KEY,
+        ).hexdigest()
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': hashed_identifier,
+        }
+
+
+class LoginIPThrottle(IPScopedRateThrottle):
+    scope = 'login_ip'
+
+
+class LoginIdentifierThrottle(IdentifierRateThrottle):
+    scope = 'login_identifier'
+    identifier_field = 'username'
+
+
+class PasswordResetIPThrottle(IPScopedRateThrottle):
+    scope = 'password_reset_ip'
+
+
+class PasswordResetEmailThrottle(IdentifierRateThrottle):
+    scope = 'password_reset_email'
+    identifier_field = 'email'
+
+
+class PasswordResetConfirmIPThrottle(IPScopedRateThrottle):
+    scope = 'password_reset_confirm_ip'
+
+
+class PasswordChangeUserThrottle(throttling.UserRateThrottle):
+    scope = 'password_change'
+
+
+class RegistrationIPThrottle(IPScopedRateThrottle):
+    scope = 'registration_ip'
