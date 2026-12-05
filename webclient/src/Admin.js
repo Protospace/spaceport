@@ -249,12 +249,13 @@ export function AdminHistory(props) {
 let backupsCache = false;
 
 export function AdminBackups(props) {
+	const { token } = props;
 	const [backups, setBackups] = useState(backupsCache);
 	const [error, setError] = useState(false);
 	const isMobile = useIsMobile();
 
 	useEffect(() => {
-		requester('/backup/', 'GET')
+		requester('/backup/history/', 'GET', token)
 		.then(res => {
 			setBackups(res);
 			backupsCache = res;
@@ -263,7 +264,7 @@ export function AdminBackups(props) {
 			console.log(err);
 			setError(true);
 		});
-	}, []);
+	}, [token]);
 
 	return (
 		<div>
@@ -311,6 +312,8 @@ export function Vetting(props) {
 };
 
 export function Admin(props) {
+	const { token } = props;
+
 	return (
 		<Container>
 			<Header size='large'>Portal Admin</Header>
@@ -325,7 +328,7 @@ export function Admin(props) {
 			<p>Spaceport backups are created daily. 14 days are kept on the server.</p>
 
 			<Header size='small'>Backup Downloads</Header>
-			<AdminBackups />
+			<AdminBackups token={token} />
 
 			<p/>
 

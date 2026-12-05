@@ -2074,8 +2074,7 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(missing_paste.status_code, status.HTTP_400_BAD_REQUEST)
 
         backup = APIClient().get('/backup/')
-        self.assertEqual(backup.status_code, status.HTTP_200_OK)
-        self.assertIsInstance(backup.data, list)
+        self.assertEqual(backup.status_code, status.HTTP_403_FORBIDDEN)
 
         with patch('apiserver.api.views.utils_paypal.process_paypal_ipn') as process_ipn:
             ipn = self.client.post(reverse('ipn'), {'txn_type': 'test'}, format='json')

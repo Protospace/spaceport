@@ -493,7 +493,7 @@ class StatsTests(TestCase):
         with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True), \
              patch.object(settings, 'PRODUCTION_HOST', 'example.test'):
             response = self.client.get(
-                reverse('backup'),
+                reverse('backup-list'),
                 HTTP_AUTHORIZATION='Bearer download-token',
             )
             self.assertEqual(response.status_code, status.HTTP_302_FOUND)
@@ -502,12 +502,45 @@ class StatsTests(TestCase):
                 'https://static.example.test/backups/abc/spaceport-backup-{}.tar.gz'.format(today),
             )
 
-            listing = APIClient().get(reverse('backup'))
+            listing = self.client.get(reverse('backup-history'))
 
         self.assertEqual(listing.status_code, status.HTTP_200_OK)
         self.assertEqual(listing.data[0]['backup_user'], 'stats.backup')
         self.assertIsNotNone(listing.data[0]['download_time'])
         self.assertTrue(listing.data[0]['less_than_24h'])
+
+    def test_backup_history_is_limited_to_admins_and_directors(self):
+        anonymous = APIClient().get(reverse('backup-history'))
+        self.assertEqual(anonymous.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        regular_user = User.objects.create_user(username='stats.regular')
+        models.Member.objects.create(
+            user=regular_user,
+            first_name='Regular',
+            last_name='Member',
+            preferred_name='Regular',
+        )
+        regular_client = APIClient()
+        regular_client.force_authenticate(user=regular_user)
+        self.assertEqual(
+            regular_client.get(reverse('backup-history')).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        director_user = User.objects.create_user(username='stats.director')
+        models.Member.objects.create(
+            user=director_user,
+            first_name='Director',
+            last_name='Member',
+            preferred_name='Director',
+            is_director=True,
+        )
+        director_client = APIClient()
+        director_client.force_authenticate(user=director_user)
+        self.assertEqual(
+            director_client.get(reverse('backup-history')).status_code,
+            status.HTTP_200_OK,
+        )
 
     def test_backup_route_rejects_invalid_or_unavailable_downloads(self):
         tokens = {
@@ -519,20 +552,20 @@ class StatsTests(TestCase):
         }
         with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True):
             forbidden = self.client.get(
-                reverse('backup'),
+                reverse('backup-list'),
                 HTTP_AUTHORIZATION='Bearer invalid-token',
             )
             self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
 
             missing = self.client.get(
-                reverse('backup'),
+                reverse('backup-list'),
                 HTTP_AUTHORIZATION='Bearer valid-token',
             )
             self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
 
             cache.set('stats-backup-path', 'abc/spaceport-backup-2020-01-01.tar.gz')
             stale = self.client.get(
-                reverse('backup'),
+                reverse('backup-list'),
                 HTTP_AUTHORIZATION='Bearer valid-token',
             )
             self.assertEqual(stale.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)

@@ -16,6 +16,7 @@ class AllowAnyRouter(routers.DefaultRouter):
 
 router = AllowAnyRouter()
 router.register(r'door', views.DoorViewSet, basename='door')
+router.register(r'backup', views.BackupViewSet, basename='backup')
 router.register(r'quiz', views.QuizViewSet, basename='quiz')
 router.register(r'todo', views.TodoViewSet, basename='todo')
 router.register(r'lockout', views.LockoutViewSet, basename='lockout')
@@ -57,7 +58,6 @@ urlpatterns = [
     re_path(r'^user/', views.UserView.as_view(), name='user'),
     re_path(r'^ping/', views.PingView.as_view(), name='ping'),
     re_path(r'^paste/', views.PasteView.as_view(), name='paste'),
-    re_path(r'^backup/', views.BackupView.as_view(), name='backup'),
     re_path(r'^oidc/', views.OIDCAuthView.as_view(), name='oidc'),
     path('openid/', include('oidc_provider.urls', namespace='oidc_provider')),
 ]

@@ -1420,53 +1420,54 @@ class SpaceActivityViewSet(Base, List):
     serializer_class = serializers.SpaceActivitySerializer
 
 
-class BackupView(views.APIView):
+class BackupViewSet(viewsets.ViewSet):
     permission_classes = [AllowAny]
 
-    def get(self, request):
-        auth_token = request.META.get('HTTP_AUTHORIZATION', '')
-        auth_token = auth_token.replace('Bearer ', '')
+    def list(self, request):
+        auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+        auth_token = auth_header.replace('Bearer ', '')
 
         backup_user = secrets.BACKUP_TOKENS.get(auth_token, None)
-
-        if backup_user:
-            logger.info('Backup - User: ' + backup_user['name'])
-            backup_path = cache.get(backup_user['cache_key'], None)
-
-            if not backup_path:
-                logger.error('Backup not found')
-                raise Http404
-
-            if str(now().date()) not in backup_path:
-                # sanity check - make sure it's actually today's backup
-                msg = 'Today\'s backup not ready yet'
-                logger.error(msg)
-                return Response(msg, status=503)
-
-            backup_url = 'https://static.{}/backups/{}'.format(
-                settings.PRODUCTION_HOST,
-                backup_path,
-            )
-            cache.set(backup_user['name'], datetime.datetime.now())
-
-            return redirect(backup_url)
-        elif auth_token:
+        if not backup_user:
             raise exceptions.PermissionDenied()
-        else:
-            backup_stats = []
-            for backup_user in secrets.BACKUP_TOKENS.values():
-                download_time = cache.get(backup_user['name'], None)
-                if download_time:
-                    time_delta = datetime.datetime.now() - download_time
-                    less_than_24h = bool(time_delta.days == 0)
-                else:
-                    less_than_24h = False
-                backup_stats.append(dict(
-                    backup_user=backup_user['name'],
-                    download_time=download_time,
-                    less_than_24h=less_than_24h,
-                ))
-            return Response(backup_stats)
+
+        logger.info('Backup - User: ' + backup_user['name'])
+        backup_path = cache.get(backup_user['cache_key'], None)
+
+        if not backup_path:
+            logger.error('Backup not found')
+            raise Http404
+
+        if str(now().date()) not in backup_path:
+            # sanity check - make sure it's actually today's backup
+            msg = 'Today\'s backup not ready yet'
+            logger.error(msg)
+            return Response(msg, status=503)
+
+        backup_url = 'https://static.{}/backups/{}'.format(
+            settings.PRODUCTION_HOST,
+            backup_path,
+        )
+        cache.set(backup_user['name'], datetime.datetime.now())
+
+        return redirect(backup_url)
+
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsAdmin])
+    def history(self, request):
+        backup_stats = []
+        for backup_user in secrets.BACKUP_TOKENS.values():
+            download_time = cache.get(backup_user['name'], None)
+            if download_time:
+                time_delta = datetime.datetime.now() - download_time
+                less_than_24h = bool(time_delta.days == 0)
+            else:
+                less_than_24h = False
+            backup_stats.append(dict(
+                backup_user=backup_user['name'],
+                download_time=download_time,
+                less_than_24h=less_than_24h,
+            ))
+        return Response(backup_stats)
 
 
 class PasteView(views.APIView):

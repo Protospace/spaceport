@@ -53,7 +53,8 @@ class DependencyUpgradeCompatibilityTests(TestCase):
             'session-list': ('/sessions/', r'^sessions/$'),
             'history-list': ('/history/', r'^history/$'),
             'stats-list': ('/stats/', r'^stats/$'),
-            'backup': ('/backup/', r'^backup/'),
+            'backup-list': ('/backup/', r'^backup/'),
+            'backup-history': ('/backup/history/', r'^backup/history/$'),
         }
 
         for route_name, (path, equivalent_pattern) in expected.items():
