@@ -1723,7 +1723,7 @@ class AdditionalRouteTests(APITestCase):
 
             self.assertEqual(forms.status_code, status.HTTP_200_OK)
             self.assertEqual(forms['Content-Type'], 'application/pdf')
-            self.assertEqual(forms['Content-Disposition'], 'inline; filename="member_forms.pdf"')
+            self.assertEqual(forms['Content-Disposition'], 'inline; filename="member_form.pdf"')
             self.assertEqual(forms['Cache-Control'], 'private, no-store')
             self.assertEqual(b''.join(forms.streaming_content), b'%PDF-test form')
 

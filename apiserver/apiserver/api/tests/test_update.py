@@ -184,7 +184,7 @@ class DependencyUpgradeCompatibilityTests(TestCase):
                 target.write(source.read())
 
             with patch.object(utils, 'BLANK_FORM', form_template), \
-                 patch.object(utils, 'MEMBER_FORMS_FOLDER', output_dir):
+                 patch.object(utils, 'MEMBER_FORMS_FOLDER', output_dir + os.path.sep):
                 utils.gen_member_forms(self.member)
 
             self.member.refresh_from_db()
