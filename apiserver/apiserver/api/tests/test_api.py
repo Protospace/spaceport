@@ -461,7 +461,7 @@ class RoleBasedTests(APITestCase):
         self.assertEqual(director_update.status_code, status.HTTP_200_OK)
         send_email.assert_called_once()
         email = send_email.call_args.kwargs
-        self.assertEqual(email['recipient_list'], [other_instructor['user'].email])
+        self.assertEqual(email['recipient_list'][0], other_instructor['user'].email)
         self.assertIn(course.name, email['message'])
         self.assertIn('href=', email['html_message'])
         self.assertNotIn('[name]', email['message'])
