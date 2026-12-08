@@ -641,7 +641,7 @@ export function AdminMemberInfo(props) {
 				{member.public_bio || 'None yet.'}
 			</p>
 
-			{member.member_forms && <p>
+			<p>
 				<a
 					href={`${apiUrl}/members/${member.id}/member_forms/`}
 					target='_blank'
@@ -650,7 +650,7 @@ export function AdminMemberInfo(props) {
 				>
 					View application forms
 				</a>
-			</p>}
+			</p>
 		</div>
 	);
 };

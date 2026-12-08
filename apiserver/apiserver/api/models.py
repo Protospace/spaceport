@@ -26,7 +26,6 @@ class Member(models.Model):
     photo_large = models.CharField(max_length=64, blank=True, null=True)
     photo_medium = models.CharField(max_length=64, blank=True, null=True)
     photo_small = models.CharField(max_length=64, blank=True, null=True)
-    member_forms = models.CharField(max_length=64, blank=True, null=True)
 
     set_details = models.BooleanField(default=False)
     first_name = models.CharField(max_length=32)
@@ -70,7 +69,7 @@ class Member(models.Model):
     mediawiki_username = models.CharField(default='', max_length=40, blank=True, null=True)  # TODO: remove
     allow_last_scanned = models.BooleanField(default=True)
 
-    history = HistoricalRecords(excluded_fields=['member_forms'])
+    history = HistoricalRecords()
 
     list_display = ['user', 'preferred_name', 'last_name', 'status']
     search_fields = ['user__username', 'preferred_name', 'last_name', 'status']

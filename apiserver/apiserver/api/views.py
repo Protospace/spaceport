@@ -220,7 +220,6 @@ class MemberViewSet(Base, Retrieve, Update):
     def perform_update(self, serializer):
         member = serializer.save()
         utils.tally_membership_months(member)
-        utils.gen_member_forms(member)
 
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
@@ -269,7 +268,6 @@ class MemberViewSet(Base, Retrieve, Update):
 
         member.save()
         utils.tally_membership_months(member)
-        utils.gen_member_forms(member)
         utils_stats.changed_card()
         return Response(200)
 
@@ -362,27 +360,8 @@ class MemberViewSet(Base, Retrieve, Update):
     @action(detail=True, methods=['get'])
     def member_forms(self, request, pk=None):
         member = self.get_object()
-        if not member.member_forms:
-            raise Http404
-
-        forms_root = Path(utils.MEMBER_FORMS_FOLDER).resolve()
-        try:
-            forms_file = (forms_root / member.member_forms).resolve()
-            forms_file.relative_to(forms_root)
-        except (OSError, TypeError, ValueError, RuntimeError):
-            raise Http404
-
-        if not forms_file.is_file():
-            raise Http404
-
-        try:
-            forms_stream = forms_file.open('rb')
-        except OSError:
-            logger.exception('Unable to open member forms PDF: %s', forms_file)
-            raise Http404
-
         response = FileResponse(
-            forms_stream,
+            utils.gen_member_forms(member),
             filename='member_form.pdf',
             content_type='application/pdf',
         )

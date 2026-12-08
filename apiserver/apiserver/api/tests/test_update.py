@@ -172,31 +172,25 @@ class DependencyUpgradeCompatibilityTests(TestCase):
                 self.assertEqual(generated.format, 'JPEG')
                 self.assertEqual(generated.size, (1000, 1000))
 
-    def test_member_form_generation_produces_a_readable_pdf(self):
+    def test_member_form_generation_returns_a_readable_pdf(self):
         # PyPDF2 2.x/3.x renamed PdfFileReader/Writer and their camelCase
         # methods. Exercise the real merge/write path so that a PDF-library
         # upgrade cannot silently break generated membership forms.
         with tempfile.TemporaryDirectory() as temp_dir:
             form_template = os.path.join(temp_dir, 'blank_member_form.pdf')
-            output_dir = os.path.join(temp_dir, 'generated')
-            os.mkdir(output_dir)
             with open(utils.BLANK_FORM, 'rb') as source, open(form_template, 'wb') as target:
                 target.write(source.read())
 
-            with patch.object(utils, 'BLANK_FORM', form_template), \
-                 patch.object(utils, 'MEMBER_FORMS_FOLDER', output_dir + os.path.sep):
-                utils.gen_member_forms(self.member)
+            with patch.object(utils, 'BLANK_FORM', form_template):
+                generated_pdf = utils.gen_member_forms(self.member)
 
-            self.member.refresh_from_db()
-            self.assertTrue(self.member.member_forms)
-            generated_path = os.path.join(output_dir, self.member.member_forms)
-            self.assertTrue(os.path.isfile(generated_path))
-            with open(generated_path, 'rb') as pdf_file:
-                self.assertEqual(pdf_file.read(5), b'%PDF-')
-            reader = PdfReader(generated_path)
+            generated_pdf.seek(0)
+            self.assertEqual(generated_pdf.read(5), b'%PDF-')
+            generated_pdf.seek(0)
+            reader = PdfReader(generated_pdf)
             page_count = len(reader.pages) if hasattr(reader, 'pages') else reader.getNumPages()
             self.assertEqual(page_count, 3)
-            self.assertGreater(os.path.getsize(generated_path), 1000)
+            self.assertGreater(len(generated_pdf.getvalue()), 1000)
 
     def test_framework_serializer_error_payloads_remain_json_serializable(self):
         # DRF/Django releases have changed ErrorDetail and ErrorDict rendering.

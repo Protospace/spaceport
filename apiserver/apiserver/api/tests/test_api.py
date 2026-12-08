@@ -1,7 +1,5 @@
 import base64
 import io
-import os
-import tempfile
 import requests
 from datetime import timedelta
 from decimal import Decimal
@@ -66,8 +64,6 @@ class RoleBasedTests(APITestCase):
         cls.users = []
 
         from unittest.mock import patch
-        patcher = patch('apiserver.api.utils.gen_member_forms')
-        patcher.start()
         registration_throttle_patcher = patch(
             'apiserver.api.throttles.RegistrationIPThrottle.allow_request',
             return_value=True,
@@ -146,7 +142,6 @@ class RoleBasedTests(APITestCase):
             )
             cls.transactions.append(tx)
 
-        patcher.stop()
         registration_throttle_patcher.stop()
 
     def setUp(self):
@@ -1689,8 +1684,7 @@ class AdditionalRouteTests(APITestCase):
         self.assertIsNotNone(self.other_member.paused_date)
         alert.assert_called_once()
 
-        with patch('apiserver.api.views.utils.gen_member_forms'), \
-             patch('apiserver.api.views.utils_stats.changed_card'):
+        with patch('apiserver.api.views.utils_stats.changed_card'):
             unpaused = self.client.post('/members/{}/unpause/'.format(self.other_member.id), {}, format='json')
         self.assertEqual(unpaused.status_code, status.HTTP_200_OK)
         self.other_member.refresh_from_db()
@@ -1708,24 +1702,18 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(photo.status_code, status.HTTP_200_OK)
         self.assertEqual(photo['Content-Disposition'], 'inline; filename="card.jpg"')
 
-        missing_forms = self.client.get('/members/{}/member_forms/'.format(self.other_member.id))
-        self.assertEqual(missing_forms.status_code, status.HTTP_404_NOT_FOUND)
+        with patch(
+            'apiserver.api.views.utils.gen_member_forms',
+            return_value=io.BytesIO(b'%PDF-test form'),
+        ) as gen_member_forms:
+            forms = self.client.get('/members/{}/member_forms/'.format(self.other_member.id))
 
-        with tempfile.TemporaryDirectory() as forms_folder:
-            form_name = 'member-form.pdf'
-            with open(os.path.join(forms_folder, form_name), 'wb') as form_file:
-                form_file.write(b'%PDF-test form')
-            self.other_member.member_forms = form_name
-            self.other_member.save(update_fields=['member_forms'])
-
-            with patch('apiserver.api.views.utils.MEMBER_FORMS_FOLDER', forms_folder):
-                forms = self.client.get('/members/{}/member_forms/'.format(self.other_member.id))
-
-            self.assertEqual(forms.status_code, status.HTTP_200_OK)
-            self.assertEqual(forms['Content-Type'], 'application/pdf')
-            self.assertEqual(forms['Content-Disposition'], 'inline; filename="member_form.pdf"')
-            self.assertEqual(forms['Cache-Control'], 'private, no-store')
-            self.assertEqual(b''.join(forms.streaming_content), b'%PDF-test form')
+        self.assertEqual(forms.status_code, status.HTTP_200_OK)
+        self.assertEqual(forms['Content-Type'], 'application/pdf')
+        self.assertEqual(forms['Content-Disposition'], 'inline; filename="member_form.pdf"')
+        self.assertEqual(forms['Cache-Control'], 'private, no-store')
+        self.assertEqual(b''.join(forms.streaming_content), b'%PDF-test form')
+        gen_member_forms.assert_called_once()
 
         transaction = models.Transaction.objects.create(
             user=self.user, amount=Decimal('5.00'), category='Donation',

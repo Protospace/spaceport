@@ -155,7 +155,6 @@ for m in members:
 
     tx, _ = utils.fake_missing_membership_months(m)
     utils.tally_membership_months(m, import_date)
-    utils.gen_member_forms(m)
 
     if tx:
         print(m.first_name, m.last_name, tx.memo)

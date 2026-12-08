@@ -224,7 +224,7 @@ function MemberInfo(props) {
 				</Table.Body>
 			</BasicTable>
 
-			{!!lastTrans.length && member.member_forms && <p>
+			{!!lastTrans.length && <p>
 				<a
 					href={`${apiUrl}/members/${member.id}/member_forms/`}
 					target='_blank'

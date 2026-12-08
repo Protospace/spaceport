@@ -29,7 +29,6 @@ from . import models, serializers, utils_ldap, utils_stats, utils_auth, utils, u
 from .. import settings, secrets
 
 STATIC_FOLDER = 'data/static/'
-MEMBER_FORMS_FOLDER = 'data/member_forms/'
 
 DISPLAY_TZ = pytz.timezone(settings.DISPLAY_TIMEZONE)
 
@@ -525,12 +524,10 @@ def gen_member_forms(member):
     output.pages[1].merge_page(topright_pdf.pages[0])
     output.pages[2].merge_page(topright_pdf.pages[0])
 
-    file_name = str(uuid4()) + '.pdf'
-    with open(MEMBER_FORMS_FOLDER + file_name, 'wb') as output_stream:
-        output.write(output_stream)
-
-    member.member_forms = file_name
-    member.save()
+    output_stream = io.BytesIO()
+    output.write(output_stream)
+    output_stream.seek(0)
+    return output_stream
 
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
