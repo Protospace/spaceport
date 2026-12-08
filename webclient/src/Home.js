@@ -604,14 +604,6 @@ export function Home(props) {
 
 							<DrawingCanvas user={user} token={token} />
 
-							{false && <>
-								<p>Protogarden:</p>
-
-								<Link to='/garden'>
-									<Image src={staticUrl + '/garden-medium.jpg?' + moment().unix()} />
-								</Link>
-							</>}
-
 						</Segment>
 					}
 				</Grid.Column>

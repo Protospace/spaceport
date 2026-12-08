@@ -24,7 +24,6 @@ class RoutePermissionTests(SimpleTestCase):
         ('POST', '/stats/alarm/'),
         ('POST', '/stats/track/'),
         ('POST', '/stats/autoscan/'),
-        ('POST', '/stats/garden/'),
         ('POST', '/stats/permission-device/printer3d/'),
         ('POST', '/stats/permission-device/scanner3d/'),
         ('POST', '/stats/solar_data/'),

@@ -29,7 +29,6 @@ import { NotFound, PleaseLogin } from './Misc.js';
 import { Debug } from './Debug.js';
 import { Gallery } from './Draw.js';
 import { Storage, StorageDetail, ClaimShelf } from './Storage.js';
-import { Garden } from './Garden.js';
 import { Balloon } from './Balloon.js';
 import { Minecraft } from './Minecraft.js';
 import { Footer } from './Footer.js';
@@ -310,10 +309,6 @@ function App() {
 
 							<Route exact path='/add-new-tool'>
 								<AddNewTool token={token} />
-							</Route>
-
-							<Route path='/garden'>
-								<Garden />
 							</Route>
 
 							<Route path='/balloon'>

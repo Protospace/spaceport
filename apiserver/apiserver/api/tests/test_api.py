@@ -2141,11 +2141,6 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(self.client.post('/stats/autoscan/', {'autoscan': 'ready'}, format='json').status_code, status.HTTP_200_OK)
         self.assertEqual(cache.get('autoscan'), 'ready')
 
-        with patch('apiserver.api.views.utils.process_garden_image', return_value=('medium.jpg', 'large.jpg')) as process_photo:
-            garden = self.client.post('/stats/garden/', {'photo': 'image-data'}, format='json')
-        self.assertEqual(garden.status_code, status.HTTP_200_OK)
-        process_photo.assert_called_once_with('image-data')
-
         printer = self.client.post('/stats/ord2/printer3d/', {
             'result': {'status': {
                 'display_status': {'progress': 0.42},
@@ -2199,7 +2194,6 @@ class AdditionalRouteTests(APITestCase):
             ('/stats/track/', {'username': 'route.tester'}, status.HTTP_400_BAD_REQUEST),
             ('/stats/track/', {'name': 'DEVICE'}, status.HTTP_400_BAD_REQUEST),
             ('/stats/autoscan/', {}, status.HTTP_400_BAD_REQUEST),
-            ('/stats/garden/', {}, status.HTTP_400_BAD_REQUEST),
             ('/stats/solar_data/', {}, status.HTTP_400_BAD_REQUEST),
             ('/stats/solar_data/', {'user': 'roof'}, status.HTTP_400_BAD_REQUEST),
             ('/stats/balloon_data/', {}, status.HTTP_400_BAD_REQUEST),

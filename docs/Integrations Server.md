@@ -11,7 +11,6 @@ The "integrations" server runs multiple Spaceport integrations and scripts:
 	- `prusa`
 - [Printer Billing Integration](Printer%20Billing%20Integration.md)
 	- `printer`
-- `garden` for capturing garden images using ffmpeg
 
 The [Supervisor](Supervisor.md) service names are in the code blocks above. Configs are stored in `/etc/supervisor/conf.d/`. Reading these will tell you where all the code lives.
 

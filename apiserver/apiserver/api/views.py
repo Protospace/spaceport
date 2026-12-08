@@ -1255,18 +1255,6 @@ class StatsViewSet(viewsets.ViewSet, List):
         cache.set('autoscan', request.data['autoscan'])
         return Response(200)
 
-    @action(detail=False, methods=['post'])
-    def garden(self, request):
-        if 'photo' not in request.data:
-            raise exceptions.ValidationError(dict(photo='This field is required.'))
-
-        photo = request.data['photo']
-        medium, large = utils.process_garden_image(photo)
-
-        logging.debug('Wrote garden images to %s and %s', medium, large)
-
-        return Response(200)
-
     @action(detail=True, methods=['post'])
     def printer3d(self, request, pk=None):
         printer3d = cache.get('printer3d', {})
