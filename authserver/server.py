@@ -1,5 +1,7 @@
 from log import logger
 
+import hmac
+
 from flask import Flask, abort, request
 app = Flask(__name__)
 
@@ -7,10 +9,14 @@ import auth_functions
 import secrets
 
 HTTP_UNAUTHORIZED = 401
+HTTP_UNAVAILABLE = 503
 
 def check_auth():
+    if not secrets.AUTH_TOKEN:
+        abort(HTTP_UNAVAILABLE)
+
     auth_header = request.headers.get('Authorization', '')
-    if auth_header != 'Token ' + secrets.AUTH_TOKEN:
+    if not hmac.compare_digest(auth_header, 'Token ' + secrets.AUTH_TOKEN):
         logger.info('Bad auth token, aborting.')
         abort(HTTP_UNAUTHORIZED)
 
