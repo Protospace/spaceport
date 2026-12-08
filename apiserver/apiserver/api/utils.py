@@ -196,8 +196,6 @@ def gen_search_strings():
             m.last_name,
         )
 
-        string += ' | ' + m.user.email
-
         if m.discourse_username:
             string += ' | ' + m.discourse_username
 

@@ -223,7 +223,7 @@ export function Members(props) {
 		<Container>
 			<Header size='large'>Member List</Header>
 
-			<p>Search by name, email, Spacebar username, member ID, or member storage:</p>
+			<p>Search by name, Spacebar username, member ID, or member storage:</p>
 
 			<Input focus icon='search'
 				placeholder='Search...'
