@@ -64,19 +64,6 @@ def parse_paypal_date(string):
         raise ValidationError('Bad timezone: ' + zone_part)
     return dt
 
-def record_ipn(data):
-    '''
-    Record each individual IPN (even dupes) for logging and debugging
-    '''
-    return models.IPN.objects.create(
-        data=data.urlencode(),
-        status='New',
-    )
-
-def update_ipn(ipn, status):
-    ipn.status = status
-    ipn.save()
-
 def verify_paypal_ipn(data):
     if settings.DEBUG:
         return True
@@ -298,30 +285,24 @@ def process_paypal_ipn(data):
 
     Blocks the IPN POST response, so keep it quick.
     '''
-    ipn = record_ipn(data)
-
     if verify_paypal_ipn(data):
         logger.info('IPN - verified')
     else:
         logger.error('IPN - verification failed')
-        update_ipn(ipn, 'Verification Failed')
         return False
 
     amount = float(data.get('mc_gross', '0'))
 
     if data.get('payment_status', 'unknown') != 'Completed':
         logger.info('IPN - Payment not yet completed, ignoring')
-        update_ipn(ipn, 'Payment Incomplete')
         return False
 
     if data.get('receiver_email', 'unknown') != OUR_EMAIL:
         logger.info('IPN - Payment not for us, ignoring')
-        update_ipn(ipn, 'Invalid Receiver')
         return False
 
     if data.get('mc_currency', 'unknown') != OUR_CURRENCY:
         logger.info('IPN - Payment currency invalid, ignoring')
-        update_ipn(ipn, 'Invalid Currency')
         return False
 
     transactions = models.Transaction.objects
@@ -330,13 +311,11 @@ def process_paypal_ipn(data):
 
     if 'txn_id' not in data:
         logger.info('IPN - Missing transaction ID, ignoring')
-        update_ipn(ipn, 'Missing ID')
         return False
 
     # TODO: index txn_id?
     if transactions.filter(paypal_txn_id=data['txn_id']).exists():
         logger.info('IPN - Duplicate transaction, ignoring')
-        update_ipn(ipn, 'Duplicate')
         return False
 
     try:
@@ -348,7 +327,6 @@ def process_paypal_ipn(data):
         tx = check_training(data, custom_json['training'], amount)
         if tx:
             logger.info('IPN - Training matched, adding hint and returning')
-            update_ipn(ipn, 'Accepted, training')
             hints.update_or_create(
                 account=data.get('payer_id', 'unknown'),
                 defaults=dict(user=tx.user),
@@ -380,7 +358,6 @@ def process_paypal_ipn(data):
 
     if not user:
         logger.info('IPN - Unable to associate with member, reporting')
-        update_ipn(ipn, 'Accepted, Unmatched Member')
         return create_unmatched_member_tx(data)
 
     member = user.member
@@ -392,7 +369,6 @@ def process_paypal_ipn(data):
 
     if custom_json.get('category', False) in ['Snacks', 'OnAcct', 'Donation', 'Consumables', 'Purchases', 'Exchange']:
         logger.info('IPN - Category matched')
-        update_ipn(ipn, 'Accepted, category')
         return create_category_tx(data, member, custom_json, amount)
 
     monthly_fees = member.monthly_fees
@@ -404,10 +380,8 @@ def process_paypal_ipn(data):
 
     if num_months:
         logger.info('IPN - Amount valid for membership dues, adding months')
-        update_ipn(ipn, 'Accepted, Member Dues')
         deal = custom_json.get('deal', False)
         return create_member_dues_tx(data, member, num_months, deal)
 
     logger.info('IPN - Unable to find a reason for payment, reporting')
-    update_ipn(ipn, 'Accepted, Unmatched Purchase')
     return create_unmatched_purchase_tx(data, member)

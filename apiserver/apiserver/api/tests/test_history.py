@@ -228,22 +228,13 @@ class HistoryTests(TestCase):
         self.assertEqual(non_system_response.status_code, status.HTTP_200_OK)
         self.assertEqual(non_system_response.data['results'], [])
 
-    def test_models_excluded_from_history_index_still_keep_simple_history(self):
-        # The index callback intentionally omits User and IPN records. They
-        # should still be tracked in their simple-history tables.
+    def test_user_excluded_from_history_index_still_keeps_simple_history(self):
         user = User.objects.get(pk=self.user.pk)
         user.email = 'updated-history@example.com'
         user.save()
 
-        ipn = models.IPN.objects.create(data='first payload', status='Received')
-        ipn.status = 'Processed'
-        ipn.save()
-
         self.assertEqual(user.history.count(), 2)
         self.assertEqual(user.history.first().email, 'updated-history@example.com')
-        self.assertEqual(ipn.history.count(), 2)
-        self.assertEqual(ipn.history.first().status, 'Processed')
-        self.assertFalse(models.HistoryIndex.objects.filter(object_name='IPN').exists())
         self.assertFalse(models.HistoryIndex.objects.filter(object_name='User').exists())
 
     def test_history_api_requires_an_admin(self):

@@ -85,12 +85,10 @@ class RegressionFixTests(TestCase):
             date=date(2026, 1, 2),
             amount=Decimal('0.00'),
         )
-        ipn = models.IPN(datetime=None, data='', status='Pending')
         session = models.Session(course=None, datetime=None, cost=Decimal('0.00'))
         training = models.Training(user=None, session=None)
 
         self.assertEqual(str(tx), 'None tx 2026-01-02')
-        self.assertEqual(str(ipn), 'None')
         self.assertEqual(str(session), 'Unknown Course @ Unknown Time')
         self.assertEqual(str(training), 'None taking Unknown Course @ Unknown Time')
 

@@ -38,7 +38,7 @@ def post_create_historical_record_callback(
         history_type = history_instance.get_history_type_display()
         object_name = instance.__class__.__name__
 
-        if object_name in ['User', 'IPN']: return
+        if object_name == 'User': return
 
         if history_type == 'Changed':
             changes = history_instance.diff_against(history_instance.prev_record).changes

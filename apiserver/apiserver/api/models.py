@@ -118,18 +118,6 @@ class PayPalHint(models.Model):
     def __str__(self):
         return self.account
 
-class IPN(models.Model):
-    datetime = models.DateTimeField(auto_now_add=True)
-    data = models.TextField()
-    status = models.CharField(max_length=32)
-
-    history = HistoricalRecords()
-
-    list_display = ['datetime', 'status']
-    search_fields = ['datetime', 'status']
-    def __str__(self):
-        return str(self.datetime)
-
 class Card(models.Model):
     user = models.ForeignKey(User, related_name='cards', blank=True, null=True, on_delete=models.SET_NULL)
 
