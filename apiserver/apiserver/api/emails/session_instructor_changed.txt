@@ -1,0 +1,10 @@
+Hi [name],
+
+You've been assigned as the instructor for [course] on [date].
+
+You can view the class on its course page here:
+[link]
+
+If this was done in error, contact the Directors at: directors@protospace.ca
+
+Spaceport

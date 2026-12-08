@@ -441,6 +441,18 @@ class SessionViewSet(Base, List, Retrieve, Create, Update):
 
         return serializers.SessionStudentSerializer
 
+    def perform_update(self, serializer):
+        old_instructor_id = serializer.instance.instructor_id
+        session = serializer.save()
+
+        if session.instructor_id != old_instructor_id:
+            try:
+                utils_email.send_session_instructor_changed_email(session)
+            except Exception as e:
+                msg = 'Problem sending instructor assignment email: ' + str(e)
+                logger.exception(msg)
+                utils.alert_tanner(msg)
+
     def perform_create(self, serializer):
         data = self.request.data
         session = serializer.save(instructor=self.request.user)

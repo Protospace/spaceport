@@ -314,7 +314,8 @@ class RoleBasedTests(APITestCase):
 
                 self.client.force_authenticate(user=None)
 
-    def test_session_permissions(self):
+    @patch('apiserver.api.views.utils_email.send_session_instructor_changed_email')
+    def test_session_permissions(self, send_instructor_email):
         list_url = '/sessions/'
         course = models.Course.objects.create(name='Session Test Course', description='Desc')
 
@@ -433,11 +434,13 @@ class RoleBasedTests(APITestCase):
         url = f'/sessions/{session.id}/'
 
         self.client.force_authenticate(user=instructor['user'])
-        own_update = self.client.patch(url, {
-            'cost': 20.00,
-            'instructor_id': instructor['member'].id,
-        }, format='json')
+        with patch('apiserver.api.utils_email.send_mail') as unchanged_email:
+            own_update = self.client.patch(url, {
+                'cost': 20.00,
+                'instructor_id': instructor['member'].id,
+            }, format='json')
         self.assertEqual(own_update.status_code, status.HTTP_200_OK)
+        unchanged_email.assert_not_called()
 
         self.client.force_authenticate(user=other_instructor['user'])
         other_update = self.client.patch(url, {
@@ -450,11 +453,19 @@ class RoleBasedTests(APITestCase):
         self.assertEqual(session.instructor_id, instructor['user'].id)
 
         self.client.force_authenticate(user=director['user'])
-        director_update = self.client.patch(url, {
-            'cost': 25.00,
-            'instructor_id': instructor['member'].id,
-        }, format='json')
+        with patch('apiserver.api.utils_email.send_mail') as send_email:
+            director_update = self.client.patch(url, {
+                'cost': 25.00,
+                'instructor_id': other_instructor['member'].id,
+            }, format='json')
         self.assertEqual(director_update.status_code, status.HTTP_200_OK)
+        send_email.assert_called_once()
+        email = send_email.call_args.kwargs
+        self.assertEqual(email['recipient_list'], [other_instructor['user'].email])
+        self.assertIn(course.name, email['message'])
+        self.assertIn('href=', email['html_message'])
+        self.assertNotIn('[name]', email['message'])
+        self.assertNotIn('[course]', email['html_message'])
 
         self.client.force_authenticate(user=None)
 

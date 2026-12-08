@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timedelta
 
 from django.core.mail import send_mail, EmailMultiAlternatives
+from django.utils.html import escape
 
 from . import utils
 from .. import settings
@@ -68,6 +69,52 @@ def send_ical_email(member, session, ical_file):
     msg.send()
 
     logger.info('Sent ical email:\n' + email_text)
+
+def send_session_instructor_changed_email(session):
+    instructor = session.instructor
+    if hasattr(instructor, 'member'):
+        name = instructor.member.preferred_name or instructor.first_name or instructor.username
+    else:
+        name = instructor.first_name or instructor.username
+    date = session.datetime.astimezone(utils.DISPLAY_TZ).strftime('%A, %B %d, %Y at %I:%M %p %Z')
+    link = 'https://my.protospace.ca/courses/' + str(session.course_id)
+
+    def replace_fields(text, html=False):
+        if html:
+            name_text = escape(name)
+            course_text = escape(session.course.name)
+            date_text = escape(date)
+        else:
+            name_text = name
+            course_text = session.course.name
+            date_text = date
+
+        return text.replace(
+            '[name]', name_text,
+        ).replace(
+            '[course]', course_text,
+        ).replace(
+            '[date]', date_text,
+        ).replace(
+            '[link]', link,
+        )
+
+    with open(EMAIL_DIR + 'session_instructor_changed.txt', 'r') as f:
+        email_text = replace_fields(f.read())
+
+    with open(EMAIL_DIR + 'session_instructor_changed.html', 'r') as f:
+        email_html = replace_fields(f.read(), html=True)
+
+    send_mail(
+        subject='Protospace instructor reassignment',
+        message=email_text,
+        from_email=None,  # defaults to DEFAULT_FROM_EMAIL
+        recipient_list=[instructor.email, 'spaceport@tannercollin.com'],
+        html_message=email_html,
+    )
+
+    logger.info('Sent instructor assignment email to %s:\n%s', instructor.email, email_text)
+
 
 def send_interest_email(interest):
     def replace_fields(text):
