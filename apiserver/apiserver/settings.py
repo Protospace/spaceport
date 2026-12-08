@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/3.0/ref/settings/
 """
 
 import os
+import socket
 import logging.config
 from django.core.exceptions import ImproperlyConfigured
 logger = logging.getLogger(__name__)
@@ -27,7 +28,22 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG_ENV = os.environ.get('DEBUG', '').lower() in ('1', 'true', 'yes')
-BINDALL_ENV = os.environ.get('BINDALL', '').lower() in ('1', 'true', 'yes')
+BINDALL_ENV = any(
+    os.environ.get(name, '').lower() in ('1', 'true', 'yes')
+    for name in ('BINDALL', 'BIND_ALL')
+)
+SPACEPORT_ENV = os.environ.get('SPACEPORT_ENV', '').strip().lower()
+if SPACEPORT_ENV not in ('', 'development', 'production'):
+    raise ImproperlyConfigured('SPACEPORT_ENV must be "development" or "production".')
+
+HOSTNAME = socket.gethostname().split('.', 1)[0].lower()
+IS_PRODUCTION = SPACEPORT_ENV == 'production' or HOSTNAME == 'spaceport'
+if IS_PRODUCTION and (DEBUG_ENV or BINDALL_ENV):
+    raise ImproperlyConfigured(
+        'DEBUG and BINDALL/BIND_ALL must not be enabled in production '
+        '(SPACEPORT_ENV=production or hostname "spaceport").'
+    )
+
 DEBUG = DEBUG_ENV or False
 
 if DEBUG:
