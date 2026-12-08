@@ -1672,6 +1672,51 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(self.client.get('/interest/{}/'.format(interest_id)).status_code, status.HTTP_200_OK)
         recount.assert_called_once()
 
+    def test_instructor_cannot_change_own_attendance_in_another_instructors_session(self):
+        instructor = User.objects.create_user(username='attendance.instructor')
+        Member.objects.create(
+            user=instructor, first_name='Attendance', last_name='Instructor',
+            preferred_name='Instructor', status='Current', is_instructor=True,
+        )
+        self.other_member.is_instructor = True
+        self.other_member.save(update_fields=['is_instructor'])
+
+        _course, other_session = self.make_course_session(instructor=self.other_user)
+        other_session_training = models.Training.objects.create(
+            user=instructor, session=other_session, attendance_status='Confirmed',
+        )
+        _course, instructor_session = self.make_course_session(instructor=instructor)
+        instructor_session_training = models.Training.objects.create(
+            user=self.other_user, session=instructor_session, attendance_status='Confirmed',
+        )
+
+        self.client.force_authenticate(user=instructor)
+        forbidden = self.client.patch('/training/{}/'.format(other_session_training.id), {
+            'session': other_session.id,
+            'attendance_status': 'Attended',
+        }, format='json')
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+        other_session_training.refresh_from_db()
+        self.assertEqual(other_session_training.attendance_status, 'Confirmed')
+
+        forbidden_create = self.client.post('/training/', {
+            'session': other_session.id,
+            'attendance_status': 'Attended',
+        }, format='json')
+        self.assertEqual(forbidden_create.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            models.Training.objects.filter(user=instructor, session=other_session).count(),
+            1,
+        )
+
+        allowed = self.client.patch('/training/{}/'.format(instructor_session_training.id), {
+            'session': instructor_session.id,
+            'attendance_status': 'Attended',
+        }, format='json')
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        instructor_session_training.refresh_from_db()
+        self.assertEqual(instructor_session_training.attendance_status, 'Attended')
+
     def test_interest_retrieve_is_limited_to_owner_or_admin(self):
         course = models.Course.objects.create(name='Interest permissions course')
         interest = models.Interest.objects.create(user=self.other_user, course=course)

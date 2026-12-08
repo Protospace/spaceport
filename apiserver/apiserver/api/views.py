@@ -660,6 +660,14 @@ class TrainingViewSet(Base, Retrieve, Create, Update):
         status = data['attendance_status']
         session = get_object_or_404(models.Session, id=session_id)
 
+        if (
+            not data.get('member_id')
+            and not is_admin_director(user)
+            and session.instructor != user
+            and status not in ['Waiting for payment', 'Withdrawn']
+        ):
+            raise exceptions.PermissionDenied('Only the session instructor can update attendance.')
+
         if data.get('member_id', None):
             if not (is_admin_director(user) or session.instructor == user):
                 raise exceptions.ValidationError(dict(non_field_errors='Not allowed to register others'))
@@ -703,10 +711,19 @@ class TrainingViewSet(Base, Retrieve, Create, Update):
         data = self.request.data
         session_id = data['session']
         status = data['attendance_status']
+        requested_status = status
         session = get_object_or_404(models.Session, id=session_id)
 
         if status == 'Waiting for payment' and session.cost == 0:
             status = 'Confirmed'
+
+        training = serializer.instance
+        if (
+            not is_admin_director(user)
+            and training.session.instructor != user
+            and requested_status not in ['Waiting for payment', 'Withdrawn']
+        ):
+            raise exceptions.PermissionDenied('Only the session instructor can update attendance.')
 
         if (
             status == 'Withdrawn'
