@@ -6,6 +6,8 @@ from decimal import Decimal
 
 from allauth.account.forms import default_token_generator
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import Resolver404, reverse, resolve
 from allauth.account.utils import user_pk_to_url_str
 from PIL import Image
@@ -253,6 +255,39 @@ class RoleBasedTests(APITestCase):
 
                 self.client.force_authenticate(user=None)
 
+    def test_course_detail_query_count_does_not_scale_with_session_count(self):
+        course = models.Course.objects.create(name='Course with many sessions')
+        instructor = self.users[0]['user']
+        session = models.Session.objects.create(
+            course=course, instructor=instructor,
+            datetime=timezone.now() + timedelta(days=1), cost=Decimal('10.00'),
+        )
+        models.Training.objects.create(
+            user=instructor, session=session, attendance_status='Confirmed',
+        )
+
+        def get_query_count():
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get('/courses/{}/'.format(course.id))
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            return len(queries), response
+
+        one_session_query_count, one_session_response = get_query_count()
+        self.assertNotIn('course_data', one_session_response.data['sessions'][0])
+
+        for day in range(2, 22):
+            session = models.Session.objects.create(
+                course=course, instructor=instructor,
+                datetime=timezone.now() + timedelta(days=day), cost=Decimal('10.00'),
+            )
+            models.Training.objects.create(
+                user=instructor, session=session, attendance_status='Confirmed',
+            )
+
+        many_sessions_query_count, many_sessions_response = get_query_count()
+        self.assertLessEqual(many_sessions_query_count, one_session_query_count + 1)
+        self.assertNotIn('course_data', many_sessions_response.data['sessions'][0])
+
     def test_course_permissions(self):
         list_url = '/courses/'
         course = models.Course.objects.create(name='Initial Course', description='Desc')
@@ -331,7 +366,9 @@ class RoleBasedTests(APITestCase):
         # Test Unauthenticated
         self.client.force_authenticate(user=None)
         self.assertEqual(self.client.get(list_url).status_code, status.HTTP_200_OK)
-        self.assertEqual(self.client.get(f'/sessions/{session.id}/').status_code, status.HTTP_200_OK)
+        session_detail = self.client.get(f'/sessions/{session.id}/')
+        self.assertEqual(session_detail.status_code, status.HTTP_200_OK)
+        self.assertIn('course_data', session_detail.data)
         self.assertEqual(self.client.post(list_url, {}, format='json').status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(self.client.patch(f'/sessions/{session.id}/', {}, format='json').status_code, status.HTTP_401_UNAUTHORIZED)
 

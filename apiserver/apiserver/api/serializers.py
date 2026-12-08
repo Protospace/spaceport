@@ -806,7 +806,10 @@ class SessionSerializer(serializers.ModelSerializer):
         read_only_fields = ['old_instructor']
 
     def get_student_count(self, obj):
-        return len([x for x in obj.students.all() if x.attendance_status != 'Withdrawn'])
+        student_count = getattr(obj, 'student_count', None)
+        if student_count is not None:
+            return student_count
+        return obj.students.exclude(attendance_status='Withdrawn').count()
 
     def get_course_data(self, obj):
         return CourseSerializer(obj.course).data
@@ -858,6 +861,9 @@ class SessionSerializer(serializers.ModelSerializer):
 class SessionListSerializer(SessionSerializer):
     students = None
 
+class CourseSessionListSerializer(SessionListSerializer):
+    course_data = None
+
 class SessionStudentSerializer(SessionSerializer):
     students = serializers.SerializerMethodField()
 
@@ -874,7 +880,7 @@ class SessionStudentSerializer(SessionSerializer):
 
 
 class CourseDetailSerializer(serializers.ModelSerializer):
-    sessions = SessionListSerializer(many=True, read_only=True)
+    sessions = CourseSessionListSerializer(many=True, read_only=True)
     name = serializers.CharField(max_length=100)
     description = fields.HTMLField(max_length=6000)
     suggestion = serializers.SerializerMethodField()

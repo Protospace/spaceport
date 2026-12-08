@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 from django.contrib.auth.models import User, Group
 from django.shortcuts import get_object_or_404, redirect
 from django.db import transaction
-from django.db.models import Max, F, Count, Q, Sum, Subquery, OuterRef
+from django.db.models import Max, F, Count, Q, Sum, Subquery, OuterRef, Prefetch
 from django.db.utils import OperationalError
 from django.utils.crypto import constant_time_compare
 from django.http import HttpResponse, Http404, FileResponse, HttpResponseServerError
@@ -400,6 +400,21 @@ class CourseViewSet(Base, List, Retrieve, Create, Update):
         '-num_interested',
         '-recent_date',
     )
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action == 'retrieve':
+            sessions = models.Session.objects.select_related(
+                'course', 'instructor__member',
+            ).annotate(
+                student_count=Count(
+                    'students',
+                    filter=~Q(students__attendance_status='Withdrawn')
+                    | Q(students__attendance_status__isnull=True),
+                ),
+            )
+            queryset = queryset.prefetch_related(Prefetch('sessions', queryset=sessions))
+        return queryset
 
     def get_serializer_class(self):
         if self.action == 'list':
