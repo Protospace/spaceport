@@ -68,6 +68,12 @@ Create = mixins.CreateModelMixin
 Update = mixins.UpdateModelMixin
 Destroy = mixins.DestroyModelMixin
 
+
+class IsProtospaceIP(BasePermission):
+    def has_permission(self, request, view):
+        return utils.is_request_from_protospace(request)
+
+
 NUM_RESULTS = 100
 
 
@@ -2345,7 +2351,7 @@ class PinballViewSet(Base):
         )
         return Response(res)
 
-    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsProtospaceIP])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(
@@ -2363,7 +2369,7 @@ class PinballViewSet(Base):
 
         return Response(scores)
 
-    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsProtospaceIP])
     def monthly_high_scores(self, request):
         now = utils.now_local_tz()
         current_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -2467,7 +2473,7 @@ class HostingViewSet(Base):
 
         return Response(200)
 
-    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsProtospaceIP])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(
@@ -2485,7 +2491,7 @@ class HostingViewSet(Base):
 
         return Response(hours)
 
-    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsProtospaceIP])
     def monthly_high_scores(self, request):
         now = utils.now_local_tz()
         current_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -2508,7 +2514,7 @@ class HostingViewSet(Base):
 
 
 class SignupHelperViewSet(Base):
-    @action(detail=False, methods=['get'], permission_classes=[AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[AllowMetadata | IsProtospaceIP])
     def high_scores(self, request):
         members = models.Member.objects.all()
         members = members.annotate(

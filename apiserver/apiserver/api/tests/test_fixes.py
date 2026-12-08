@@ -803,7 +803,7 @@ class RegressionFixTests(TestCase):
             hours=Decimal('100.00'),
         )
 
-        response = self.client.get('/hosting/monthly_high_scores/')
+        response = self.client.get('/hosting/monthly_high_scores/', HTTP_X_REAL_IP='24.66.110.96')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         score = next(item for item in response.data if item['member_id'] == host.id)

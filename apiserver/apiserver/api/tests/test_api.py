@@ -1477,10 +1477,10 @@ class AdditionalRouteTests(APITestCase):
         score.id = 6720
         score.finished_at = timezone.now()
         score.save()
-        high_scores = self.client.get('/pinball/high_scores/')
+        high_scores = self.client.get('/pinball/high_scores/', HTTP_X_REAL_IP='24.66.110.96')
         self.assertEqual(high_scores.status_code, status.HTTP_200_OK)
         self.assertEqual(high_scores.data[0]['member_id'], self.member.id)
-        monthly = self.client.get('/pinball/monthly_high_scores/')
+        monthly = self.client.get('/pinball/monthly_high_scores/', HTTP_X_REAL_IP='24.66.110.96')
         self.assertEqual(monthly.status_code, status.HTTP_200_OK)
         self.assertTrue(monthly.data)
 
@@ -1497,6 +1497,27 @@ class AdditionalRouteTests(APITestCase):
                 'game_id': 123, 'player': 3, 'score': 100,
             }, HTTP_AUTHORIZATION='Bearer wrong', format='json')
         self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+    @override_settings(DEBUG=False)
+    def test_high_score_routes_are_restricted_to_protospace_ips(self):
+        routes = [
+            '/pinball/high_scores/',
+            '/pinball/monthly_high_scores/',
+            '/hosting/high_scores/',
+            '/hosting/monthly_high_scores/',
+            '/signuphelper/high_scores/',
+        ]
+
+        for path in routes:
+            with self.subTest(path=path):
+                denied = APIClient().get(path, HTTP_X_REAL_IP='203.0.113.25')
+                self.assertIn(denied.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+
+                metadata = APIClient().options(path, HTTP_X_REAL_IP='203.0.113.25')
+                self.assertEqual(metadata.status_code, status.HTTP_200_OK)
+
+                allowed = APIClient().get(path, HTTP_X_REAL_IP='24.66.110.96')
+                self.assertEqual(allowed.status_code, status.HTTP_200_OK)
 
     def test_hosting_and_signuphelper_routes(self):
         with patch('apiserver.api.views.utils.spaceporter_host') as notify:
@@ -1517,8 +1538,8 @@ class AdditionalRouteTests(APITestCase):
         }, format='json')
         self.assertEqual(extended.status_code, status.HTTP_200_OK)
         self.assertEqual(models.Hosting.objects.filter(user=self.user).count(), 1)
-        self.assertEqual(self.client.get('/hosting/high_scores/').status_code, status.HTTP_200_OK)
-        self.assertEqual(self.client.get('/hosting/monthly_high_scores/').status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get('/hosting/high_scores/', HTTP_X_REAL_IP='24.66.110.96').status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get('/hosting/monthly_high_scores/', HTTP_X_REAL_IP='24.66.110.96').status_code, status.HTTP_200_OK)
 
         signup = Member.objects.create(
             user=User.objects.create_user(username='referred.member'),
@@ -1526,7 +1547,7 @@ class AdditionalRouteTests(APITestCase):
             first_name='Referred', last_name='Member', preferred_name='Referred',
             status='Current',
         )
-        helpers = self.client.get('/signuphelper/high_scores/')
+        helpers = self.client.get('/signuphelper/high_scores/', HTTP_X_REAL_IP='24.66.110.96')
         self.assertEqual(helpers.status_code, status.HTTP_200_OK)
         self.assertIn(self.member.id, [row['member_id'] for row in helpers.data])
         self.assertIsNotNone(signup.id)
