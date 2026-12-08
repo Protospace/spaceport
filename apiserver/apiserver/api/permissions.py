@@ -71,3 +71,25 @@ class IsInstructorOrReadOnly(BasePermission):
             or request.user
             and request.user.member.is_instructor
         )
+
+class IsSessionInstructorOrAdminOrReadOnly(BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.method in SAFE_METHODS
+            or request.user
+            and (
+                is_admin_director(request.user)
+                or hasattr(request.user, 'member')
+                and request.user.member.is_instructor
+            )
+        )
+
+    def has_object_permission(self, request, view, obj):
+        return bool(
+            request.method in SAFE_METHODS
+            or request.user
+            and (
+                is_admin_director(request.user)
+                or obj.instructor == request.user
+            )
+        )

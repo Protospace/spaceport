@@ -362,9 +362,9 @@ class RoleBasedTests(APITestCase):
                 else:
                     self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-                # Test Update (PATCH)
+                # Test Update (PATCH): only the session instructor or an admin may edit.
                 response = self.client.patch(f'/sessions/{session.id}/', {'cost': 20.00, 'instructor_id': member.id}, format='json')
-                if user.is_staff or member.is_staff or member.is_director or member.is_instructor:
+                if user == session.instructor or user.is_staff or member.is_staff or member.is_director:
                     self.assertEqual(response.status_code, status.HTTP_200_OK)
                 else:
                     self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -381,6 +381,8 @@ class RoleBasedTests(APITestCase):
         # Test invalid creation/modification (past class > 1 week)
         privileged_user = next(u for u in self.users if u['member'].is_instructor)['user']
         privileged_member = privileged_user.member
+        session.instructor = privileged_user
+        session.save()
         self.client.force_authenticate(user=privileged_user)
 
         past_date = (timezone.now() - timezone.timedelta(days=8)).isoformat()
@@ -406,6 +408,53 @@ class RoleBasedTests(APITestCase):
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
             self.assertTrue(mock_alert.called)
             self.assertIn('Past class modification detected', mock_alert.call_args[0][0])
+
+        self.client.force_authenticate(user=None)
+
+    def test_session_patch_is_limited_to_assigned_instructor_or_admin(self):
+        instructors = [user for user in self.users if user['member'].is_instructor]
+        instructor = instructors[0]
+        other_instructor = next(
+            user for user in instructors
+            if user['user'] != instructor['user']
+            and not user['user'].is_staff
+            and not user['member'].is_staff
+            and not user['member'].is_director
+        )
+        director = next(user for user in self.users if user['member'].is_director)
+        course = models.Course.objects.create(name='Session ownership test course')
+        session = models.Session.objects.create(
+            course=course,
+            instructor=instructor['user'],
+            datetime=timezone.now() + timezone.timedelta(days=2),
+            cost=10,
+            max_students=5,
+        )
+        url = f'/sessions/{session.id}/'
+
+        self.client.force_authenticate(user=instructor['user'])
+        own_update = self.client.patch(url, {
+            'cost': 20.00,
+            'instructor_id': instructor['member'].id,
+        }, format='json')
+        self.assertEqual(own_update.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=other_instructor['user'])
+        other_update = self.client.patch(url, {
+            'cost': 30.00,
+            'instructor_id': other_instructor['member'].id,
+        }, format='json')
+        self.assertEqual(other_update.status_code, status.HTTP_403_FORBIDDEN)
+        session.refresh_from_db()
+        self.assertEqual(session.cost, Decimal('20.00'))
+        self.assertEqual(session.instructor_id, instructor['user'].id)
+
+        self.client.force_authenticate(user=director['user'])
+        director_update = self.client.patch(url, {
+            'cost': 25.00,
+            'instructor_id': instructor['member'].id,
+        }, format='json')
+        self.assertEqual(director_update.status_code, status.HTTP_200_OK)
 
         self.client.force_authenticate(user=None)
 

@@ -55,7 +55,8 @@ from .permissions import (
     IsAdmin,
     IsVetter,
     IsAdminOrReadOnly,
-    IsInstructorOrReadOnly
+    IsInstructorOrReadOnly,
+    IsSessionInstructorOrAdminOrReadOnly,
 )
 from .. import settings, secrets
 
@@ -402,7 +403,7 @@ class CourseViewSet(Base, List, Retrieve, Create, Update):
 
 
 class SessionViewSet(Base, List, Retrieve, Create, Update):
-    permission_classes = [AllowMetadata | IsAuthenticatedOrReadOnly, IsAdminOrReadOnly | IsInstructorOrReadOnly]
+    permission_classes = [AllowMetadata | IsAuthenticatedOrReadOnly, IsSessionInstructorOrAdminOrReadOnly]
 
     def get_queryset(self):
         if self.action == 'list':
