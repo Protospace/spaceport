@@ -1526,25 +1526,14 @@ class PasteView(views.APIView):
     permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get(self, request):
-        if request.user.id == 9:
-            key = 'special_paste'
-            logging.info('Using special paste for a special someone.')
-        else:
-            key = 'paste'
-
-        return Response(dict(paste=cache.get(key, '')))
+        return Response(dict(paste=cache.get('paste', '')))
 
     def post(self, request):
-        if 'paste' in request.data:
-            if request.user.id == 9:
-                key = 'special_paste'
-                logging.info('Using special paste for a special someone.')
-            else:
-                key = 'paste'
-            cache.set(key, request.data['paste'][:20000])
-            return Response(dict(paste=cache.get(key, '')))
-        else:
+        if 'paste' not in request.data:
             raise exceptions.ValidationError(dict(paste='This field is required.'))
+
+        cache.set('paste', request.data['paste'][:20000])
+        return Response(dict(paste=cache.get('paste', '')))
 
 
 class HistoryViewSet(Base, List, Retrieve):
