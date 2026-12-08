@@ -18,10 +18,8 @@ def auth_api(url, data=None, json=None):
         headers = {'Authorization': 'Token ' + secrets.AUTH_API_KEY}
         r = requests.post(url, data=data, json=json, headers=headers, timeout=10)
         return r.status_code
-    except Timeout as e:
-        logger.info('Auth {} - {} - {}'.format(url, e.__class__.__name__, str(e)))
-        logger.info('Auth timeout occured, assuming it worked and returning 200.')
-        return 200
+    except Timeout:
+        raise
     except KeyboardInterrupt:
         raise
     except BaseException as e:
@@ -35,7 +33,16 @@ def set_discourse_password(data):
         first_name=data['first_name'],
         email=data['email'],
     )
-    return auth_api(secrets.DISCOURSE_AUTH_API_URL + 'set-discourse-password', data=auth_data)
+    try:
+        return auth_api(secrets.DISCOURSE_AUTH_API_URL + 'set-discourse-password', data=auth_data)
+    except Timeout as e:
+        logger.info('Auth {} - {} - {}'.format(
+            secrets.DISCOURSE_AUTH_API_URL + 'set-discourse-password',
+            e.__class__.__name__,
+            str(e),
+        ))
+        logger.info('Password set timeout occured, assuming it worked and returning 200.')
+        return 200
 
 def add_discourse_group_members(group_name, usernames):
     json = dict(
