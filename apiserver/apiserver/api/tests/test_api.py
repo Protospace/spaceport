@@ -1278,20 +1278,13 @@ class AdditionalRouteTests(APITestCase):
         self.assertIn('server down', str(server_error.data))
 
     def test_quiz_successful_certification_and_prerequisite_branches(self):
-        sawstop_data = {
-            'agree1': 'true', 'agree2': 'true', 'agree3': 'true',
-            'material1': 'true', 'material2': 'false', 'material3': 'true',
-            'material4': 'true', 'material5': 'true', 'material6': 'true',
-            'material7': 'true', 'bypass1': 'false', 'bypass2': 'false',
-            'bypass3': 'true', 'bypass4': 'true', 'bypass5': 'true',
-            'tested1': 'true', 'tested2': 'false', 'tested3': 'false',
-            'tested4': 'false', 'tested5': 'true', 'tested6': 'true',
-            'never1': 'false', 'never2': 'true', 'never3': 'false',
-            'never4': 'true', 'never5': 'true', 'never6': 'false',
-            'led1': 'true', 'led2': 'false', 'led3': 'false',
-            'spin1': 'false', 'spin2': 'true', 'spin3': 'false',
-            'spin4': 'false', 'tape1': 'true', 'tape2': 'false',
-        }
+        # Use a synthetic key here; production quiz answers live in secrets.py.
+        sawstop_data = dict.fromkeys(
+            'agree1 agree2 agree3 material1 material2 material3 material4 material5 material6 material7 '
+            'bypass1 bypass2 bypass3 bypass4 bypass5 tested1 tested2 tested3 tested4 tested5 tested6 '
+            'never1 never2 never3 never4 never5 never6 led1 led2 led3 spin1 spin2 spin3 spin4 tape1 tape2'.split(),
+            'true',
+        )
         sawstop_url = '/quiz/sawstop/submit/'
         no_wood_training = self.client.post(sawstop_url, sawstop_data, format='multipart')
         self.assertEqual(no_wood_training.status_code, status.HTTP_400_BAD_REQUEST)
@@ -1304,12 +1297,16 @@ class AdditionalRouteTests(APITestCase):
         models.Training.objects.create(
             user=self.user, session=wood_session, attendance_status='Attended',
         )
+        with patch('apiserver.api.views.secrets.SAWSTOP_QUIZ_ANSWERS', {}):
+            empty_sawstop = self.client.post(sawstop_url, {}, format='multipart')
+        self.assertEqual(empty_sawstop.status_code, status.HTTP_400_BAD_REQUEST)
         wrong_sawstop = dict(sawstop_data, tested1='false')
-        self.assertEqual(
-            self.client.post(sawstop_url, wrong_sawstop, format='multipart').status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-        granted = self.client.post(sawstop_url, sawstop_data, format='multipart')
+        with patch('apiserver.api.views.secrets.SAWSTOP_QUIZ_ANSWERS', sawstop_data):
+            self.assertEqual(
+                self.client.post(sawstop_url, wrong_sawstop, format='multipart').status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+            granted = self.client.post(sawstop_url, sawstop_data, format='multipart')
         self.assertEqual(granted.status_code, status.HTTP_200_OK)
         self.member.refresh_from_db()
         self.assertEqual(self.member.wood_cert_date, utils.today_local_tz())
@@ -1317,21 +1314,15 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('Already certified', str(duplicate.data))
 
-        scanner_data = {
-            'agree1': 'true', 'value1': 'false', 'value2': 'false',
-            'value3': 'true', 'value4': 'false', 'before1': 'false',
-            'before2': 'true', 'before3': 'false', 'before4': 'false',
-            'validate1': 'false', 'validate2': 'false', 'validate3': 'true',
-            'validate4': 'false', 'items1': 'false', 'items2': 'false',
-            'items3': 'true', 'items4': 'false', 'location1': 'true',
-            'location2': 'false', 'location3': 'false', 'location4': 'false',
-            'damage1': 'false', 'damage2': 'true', 'damage3': 'false',
-            'compliance1': 'true', 'compliance2': 'false',
-            'compliance3': 'false', 'compliance4': 'false',
-            'return1': 'false', 'return2': 'false', 'return3': 'false',
-            'return4': 'true', 'access1': 'false', 'access2': 'true',
-            'access3': 'false', 'access4': 'false',
-        }
+        # Synthetic test key, deliberately unrelated to the production answers.
+        scanner_data = dict.fromkeys(
+            'agree1 value1 value2 value3 value4 before1 before2 before3 before4 '
+            'validate1 validate2 validate3 validate4 items1 items2 items3 items4 '
+            'location1 location2 location3 location4 damage1 damage2 damage3 '
+            'compliance1 compliance2 compliance3 compliance4 return1 return2 return3 return4 '
+            'access1 access2 access3 access4'.split(),
+            'true',
+        )
         models.Training.objects.filter(
             user=self.user, session__course_id=249,
         ).delete()
@@ -1349,12 +1340,16 @@ class AdditionalRouteTests(APITestCase):
         self.member.orientation_date = utils.today_local_tz()
         self.member.save()
         self.client.force_authenticate(user=User.objects.get(pk=self.user.pk))
-        invalid_scanner = dict(scanner_data, value1='true')
-        self.assertEqual(
-            self.client.post('/quiz/scanner/submit/', invalid_scanner, format='multipart').status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-        scanner_granted = self.client.post('/quiz/scanner/submit/', scanner_data, format='multipart')
+        with patch('apiserver.api.views.secrets.SCANNER_QUIZ_ANSWERS', {}):
+            empty_scanner = self.client.post('/quiz/scanner/submit/', {}, format='multipart')
+        self.assertEqual(empty_scanner.status_code, status.HTTP_400_BAD_REQUEST)
+        invalid_scanner = dict(scanner_data, value1='false')
+        with patch('apiserver.api.views.secrets.SCANNER_QUIZ_ANSWERS', scanner_data):
+            self.assertEqual(
+                self.client.post('/quiz/scanner/submit/', invalid_scanner, format='multipart').status_code,
+                status.HTTP_400_BAD_REQUEST,
+            )
+            scanner_granted = self.client.post('/quiz/scanner/submit/', scanner_data, format='multipart')
         self.assertEqual(scanner_granted.status_code, status.HTTP_200_OK)
         self.member.refresh_from_db()
         self.assertEqual(self.member.scanner_cert_date, utils.today_local_tz())

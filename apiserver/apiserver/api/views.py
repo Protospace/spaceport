@@ -797,7 +797,10 @@ class QuizViewSet(Base):
             if not attended_wood1:
                 raise exceptions.ValidationError(dict(non_field_errors='You haven\'t attended a Wood I class yet.'))
 
-            if data.dict() != {'agree1': 'true', 'agree2': 'true', 'agree3': 'true', 'material1': 'true', 'material2': 'false', 'material3': 'true', 'material4': 'true', 'material5': 'true', 'material6': 'true', 'material7': 'true', 'bypass1': 'false', 'bypass2': 'false', 'bypass3': 'true', 'bypass4': 'true', 'bypass5': 'true', 'tested1': 'true', 'tested2': 'false', 'tested3': 'false', 'tested4': 'false', 'tested5': 'true', 'tested6': 'true', 'never1': 'false', 'never2': 'true', 'never3': 'false', 'never4': 'true', 'never5': 'true', 'never6': 'false', 'led1': 'true', 'led2': 'false', 'led3': 'false', 'spin1': 'false', 'spin2': 'true', 'spin3': 'false', 'spin4': 'false', 'tape1': 'true', 'tape2': 'false'}:
+            if not secrets.SAWSTOP_QUIZ_ANSWERS:
+                raise exceptions.ValidationError(dict(non_field_errors='This quiz is misconfigured.'))
+
+            if data.dict() != secrets.SAWSTOP_QUIZ_ANSWERS:
                 raise exceptions.ValidationError(dict(non_field_errors='At least one answer is incorrect.'))
 
             logging.info('Granting quiz certification: %s', quiz)
@@ -815,7 +818,10 @@ class QuizViewSet(Base):
             if not attended_nmo:
                 raise exceptions.ValidationError(dict(non_field_errors='You haven\'t attended a New Member Orientation yet.'))
 
-            if data.dict() != {'agree1': 'true', 'value1': 'false', 'value2': 'false', 'value3': 'true', 'value4': 'false', 'before1': 'false', 'before2': 'true', 'before3': 'false', 'before4': 'false', 'validate1': 'false', 'validate2': 'false', 'validate3': 'true', 'validate4': 'false', 'items1': 'false', 'items2': 'false', 'items3': 'true', 'items4': 'false', 'location1': 'true', 'location2': 'false', 'location3': 'false', 'location4': 'false', 'damage1': 'false', 'damage2': 'true', 'damage3': 'false', 'compliance1': 'true', 'compliance2': 'false', 'compliance3': 'false', 'compliance4': 'false', 'return1': 'false', 'return2': 'false', 'return3': 'false', 'return4': 'true', 'access1': 'false', 'access2': 'true', 'access3': 'false', 'access4': 'false'}:
+            if not secrets.SCANNER_QUIZ_ANSWERS:
+                raise exceptions.ValidationError(dict(non_field_errors='This quiz is misconfigured.'))
+
+            if data.dict() != secrets.SCANNER_QUIZ_ANSWERS:
                 raise exceptions.ValidationError(dict(non_field_errors='At least one answer is incorrect.'))
 
             logging.info('Granting quiz certification: %s', quiz)
