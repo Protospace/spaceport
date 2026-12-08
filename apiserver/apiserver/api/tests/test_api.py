@@ -1676,6 +1676,37 @@ class AdditionalRouteTests(APITestCase):
         forbidden = self.client.get('/history/')
         self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_member_forms_access_requires_owner_or_admin(self):
+        forms_url = '/members/{}/member_forms/'.format(self.other_member.id)
+        stranger_user = User.objects.create_user(username='route.stranger', password='password')
+        Member.objects.create(
+            user=stranger_user,
+            first_name='Stranger',
+            last_name='Member',
+            preferred_name='Stranger',
+        )
+        owner_client = APIClient()
+        owner_client.force_authenticate(user=self.other_user)
+        stranger_client = APIClient()
+        stranger_client.force_authenticate(user=stranger_user)
+        anonymous_client = APIClient()
+
+        with patch(
+            'apiserver.api.views.utils.gen_member_forms',
+            return_value=io.BytesIO(b'%PDF-test form'),
+        ) as gen_member_forms:
+            owner_response = owner_client.get(forms_url)
+            stranger_response = stranger_client.get(forms_url)
+            anonymous_response = anonymous_client.get(forms_url)
+            admin_response = self.client.get(forms_url)
+
+        self.assertEqual(owner_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(b''.join(owner_response.streaming_content), b'%PDF-test form')
+        self.assertEqual(stranger_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(anonymous_response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(admin_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(gen_member_forms.call_count, 2)
+
     def test_member_actions_and_transaction_summary_routes(self):
         with patch('apiserver.api.views.utils.alert_tanner') as alert:
             paused = self.client.post('/members/{}/pause/'.format(self.other_member.id), {}, format='json')
