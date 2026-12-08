@@ -298,14 +298,7 @@ export function CourseDetail(props) {
 											<Table.Cell>{isMobile && 'Instructor: '}{getInstructor(x)}</Table.Cell>
 											<Table.Cell>{isMobile && 'Cost: '}{x.cost === '0.00' ? 'Free' : '$'+x.cost}</Table.Cell>
 											<Table.Cell>
-												{isMobile && 'Students: '}{!!x.max_students ?
-													x.max_students <= x.student_count ?
-														'Full'
-													:
-														x.student_count + ' / ' + x.max_students
-												:
-													x.student_count
-												}
+												{isMobile && 'Students: '}{x.student_count}{!!x.max_students && ' / ' + x.max_students}
 											</Table.Cell>
 										</Table.Row>
 									)

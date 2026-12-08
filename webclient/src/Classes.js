@@ -38,14 +38,7 @@ function ClassTable(props) {
 							<Table.Cell>
 								Cost: {x.cost === '0.00' ? 'Free' : '$'+x.cost}
 								<span style={{float: 'right'}}>
-									Students: {!!x.max_students ?
-										x.max_students <= x.student_count ?
-											'Full'
-										:
-											x.student_count + ' / ' + x.max_students
-									:
-										x.student_count
-									}
+									Students: {x.student_count}{!!x.max_students && ' / ' + x.max_students}
 								</span>
 							</Table.Cell>
 							<Table.Cell>Instructor: {getInstructor(x)}</Table.Cell>
@@ -277,14 +270,7 @@ function NewClassTableCourse(props) {
 									<Table.Cell>{x.cost === '0.00' ? 'Free' : '$'+x.cost.slice(0,-3)}</Table.Cell>
 
 									<Table.Cell>
-										{!!x.max_students ?
-											x.max_students <= x.student_count ?
-												'Full'
-											:
-												x.student_count + ' / ' + x.max_students
-										:
-											x.student_count
-										}
+										{x.student_count}{!!x.max_students && ' / ' + x.max_students}
 									</Table.Cell>
 								</Table.Row>
 							)}
