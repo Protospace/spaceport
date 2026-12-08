@@ -1672,6 +1672,28 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(self.client.get('/interest/{}/'.format(interest_id)).status_code, status.HTTP_200_OK)
         recount.assert_called_once()
 
+    def test_interest_retrieve_is_limited_to_owner_or_admin(self):
+        course = models.Course.objects.create(name='Interest permissions course')
+        interest = models.Interest.objects.create(user=self.other_user, course=course)
+        outsider = User.objects.create_user(username='interest.outsider')
+        Member.objects.create(
+            user=outsider, first_name='Interest', last_name='Outsider',
+            preferred_name='Outsider', status='Current',
+        )
+        url = '/interest/{}/'.format(interest.id)
+
+        self.client.force_authenticate(user=outsider)
+        forbidden = self.client.get(url)
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.other_user)
+        owner_response = self.client.get(url)
+        self.assertEqual(owner_response.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=self.user)
+        admin_response = self.client.get(url)
+        self.assertEqual(admin_response.status_code, status.HTTP_200_OK)
+
     def test_tools_routes(self):
         categories = self.client.get('/tools/categories/')
         self.assertEqual(categories.status_code, status.HTTP_200_OK)

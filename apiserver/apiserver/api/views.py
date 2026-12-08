@@ -1582,7 +1582,7 @@ class VettingViewSet(Base, List):
 
 
 class InterestViewSet(Base, Retrieve, Create):
-    permission_classes = [AllowMetadata | IsAuthenticated]
+    permission_classes = [AllowMetadata | IsAuthenticated, IsObjOwnerOrAdmin]
     queryset = models.Interest.objects.all()
     serializer_class = serializers.InterestSerializer
 
