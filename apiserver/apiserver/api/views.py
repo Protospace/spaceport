@@ -1384,7 +1384,7 @@ class StatsViewSet(viewsets.ViewSet, List):
 
 class DrawingViewSet(Base, List, Create, Update):
     permission_classes = [IsAuthenticatedOrReadOnly]
-    queryset = models.Drawing.objects.all().order_by('-id')
+    queryset = models.Drawing.objects.select_related('owner__member').order_by('-id')
     serializer_class = serializers.DrawingSerializer
 
     def perform_create(self, serializer):

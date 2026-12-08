@@ -391,7 +391,7 @@ export function DrawingCanvas(props) {
 			</div>
 			<div className='submit-drawing-area'>
 				<Button primary onClick={handleSubmit} disabled={!user}>Submit Drawing</Button>
-				<Link to='/gallery' style={{marginLeft: '1rem'}}>[gallery]</Link>
+				<Link to='/gallery' style={{marginLeft: '1rem'}}>[public gallery]</Link>
 			</div>
 			{error && <p>Error: {error}</p>}
 			{success && <p>Success! View it in the gallery ^</p>}
