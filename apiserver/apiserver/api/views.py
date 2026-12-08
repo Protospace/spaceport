@@ -2782,6 +2782,7 @@ class OIDCAuthView(views.APIView, AuthorizeView):
     permission_classes = [AllowAny]
 
     def get(self, request, *args, **kwargs):
+        r = None
         try:
             r = super().get(request, args, kwargs)
 
@@ -2815,10 +2816,24 @@ class OIDCAuthView(views.APIView, AuthorizeView):
                 raise
 
             return Response({'url': location})
-        except Exception as e:
-            msg = getattr(r, 'content', False) or str(e)
-            logger.exception('OIDC auth view - {} - {}'.format(e.__class__.__name__, msg))
-            return Response({'error': msg}, status=drfstatus.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            upstream_status = getattr(r, 'status_code', None) if r is not None else None
+            upstream_content = getattr(r, 'content', None) if r is not None else None
+            if isinstance(upstream_content, bytes):
+                upstream_content = upstream_content.decode('utf-8', errors='replace')
+            if isinstance(upstream_content, str):
+                upstream_content = upstream_content[:1000]
+
+            logger.exception(
+                'OIDC auth view failed for client_id=%r; upstream_status=%r; upstream_content=%r',
+                request.GET.get('client_id', ''),
+                upstream_status,
+                upstream_content,
+            )
+            return Response(
+                {'error': 'OIDC authorization failed.'},
+                status=drfstatus.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 @api_view()
 @permission_classes([AllowAny])

@@ -2253,6 +2253,27 @@ class AdditionalRouteTests(APITestCase):
         null_confirm = APIClient().get('/password/reset/confirm/{}/{}/'.format(uid, reset_token))
         self.assertEqual(null_confirm.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_oidc_errors_return_generic_500(self):
+        from django.http import HttpResponse
+        from oidc_provider.models import Client as OIDCClient
+
+        oidc_client = OIDCClient.objects.create(name='wiki_dev', client_id='oidc-error-client')
+        with patch(
+            'oidc_provider.views.AuthorizeView.get',
+            side_effect=RuntimeError('private exception detail'),
+        ):
+            raised_before_response = self.client.get('/oidc/')
+        self.assertEqual(raised_before_response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertEqual(raised_before_response.data, {'error': 'OIDC authorization failed.'})
+
+        with patch(
+            'oidc_provider.views.AuthorizeView.get',
+            return_value=HttpResponse('private upstream response body'),
+        ):
+            upstream_error = self.client.get('/oidc/?client_id={}'.format(oidc_client.client_id))
+        self.assertEqual(upstream_error.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertEqual(upstream_error.data, {'error': 'OIDC authorization failed.'})
+
     def test_oidc_openid_admin_and_debug_api_auth_routes(self):
         from django.http import HttpResponseRedirect
         from oidc_provider.models import Client as OIDCClient
