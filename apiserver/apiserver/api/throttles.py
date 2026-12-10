@@ -1,4 +1,5 @@
 import logging
+import re
 
 from django.conf import settings
 from django.utils.crypto import salted_hmac
@@ -23,6 +24,8 @@ class LoggingThrottle(throttling.BaseThrottle):
 
         if path.startswith('/lockout/') and path.endswith('/authorize/'):
             pass  # log this one
+        elif re.fullmatch(r'/members/\d+/photo/', path):
+            return True
         elif path.startswith('/lockout/'):
             return True
         elif path == '/stats/sign/':

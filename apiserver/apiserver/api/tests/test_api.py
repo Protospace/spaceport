@@ -1,5 +1,7 @@
 import base64
 import io
+import os
+import tempfile
 import requests
 from datetime import timedelta
 from decimal import Decimal
@@ -1886,6 +1888,79 @@ class AdditionalRouteTests(APITestCase):
         self.assertEqual(anonymous_response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(admin_response.status_code, status.HTTP_200_OK)
         self.assertEqual(gen_member_forms.call_count, 2)
+
+    def test_member_photo_action_enforces_size_permissions(self):
+        self.other_member.photo_small = 'small.jpg'
+        self.other_member.photo_medium = 'medium.jpg'
+        self.other_member.photo_large = 'large.jpg'
+        self.other_member.save()
+
+        regular_user = User.objects.create_user(username='photo.regular')
+        Member.objects.create(
+            user=regular_user,
+            first_name='Photo',
+            last_name='Regular',
+            preferred_name='Regular',
+        )
+        vetted_user = User.objects.create_user(username='photo.vetted')
+        Member.objects.create(
+            user=vetted_user,
+            first_name='Photo',
+            last_name='Vetted',
+            preferred_name='Vetted',
+            vetted_date=utils.today_local_tz(),
+        )
+
+        with tempfile.TemporaryDirectory() as photo_folder:
+            for filename in ('small.jpg', 'medium.jpg', 'large.jpg'):
+                with open(os.path.join(photo_folder, filename), 'wb') as photo_file:
+                    photo_file.write(filename.encode())
+
+            with patch('apiserver.api.views.utils.MEMBER_PHOTOS_FOLDER', photo_folder + os.path.sep):
+                regular_client = APIClient()
+                regular_client.force_authenticate(user=regular_user)
+
+                with patch('apiserver.api.throttles.logging.info') as request_log:
+                    small = regular_client.get(
+                        '/members/{}/photo/?size=small'.format(self.other_member.id),
+                    )
+                request_log.assert_not_called()
+                self.assertEqual(small.status_code, status.HTTP_200_OK)
+                self.assertEqual(b''.join(small.streaming_content), b'small.jpg')
+
+                medium_for_other = regular_client.get(
+                    '/members/{}/photo/?size=medium'.format(self.other_member.id),
+                )
+                self.assertEqual(medium_for_other.status_code, status.HTTP_403_FORBIDDEN)
+
+                large_for_other = regular_client.get(
+                    '/members/{}/photo/?size=large'.format(self.other_member.id),
+                )
+                self.assertEqual(large_for_other.status_code, status.HTTP_403_FORBIDDEN)
+
+                owner_client = APIClient()
+                owner_client.force_authenticate(user=self.other_user)
+                medium_for_owner = owner_client.get(
+                    '/members/{}/photo/?size=medium'.format(self.other_member.id),
+                )
+                self.assertEqual(medium_for_owner.status_code, status.HTTP_200_OK)
+
+                vetted_client = APIClient()
+                vetted_client.force_authenticate(user=vetted_user)
+                large_for_vetted = vetted_client.get(
+                    '/members/{}/photo/?size=large'.format(self.other_member.id),
+                )
+                self.assertEqual(large_for_vetted.status_code, status.HTTP_200_OK)
+
+                invalid_size = regular_client.get(
+                    '/members/{}/photo/?size=original'.format(self.other_member.id),
+                )
+                self.assertEqual(invalid_size.status_code, status.HTTP_400_BAD_REQUEST)
+
+        anonymous = APIClient().get(
+            '/members/{}/photo/?size=small'.format(self.other_member.id),
+        )
+        self.assertEqual(anonymous.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_member_actions_and_transaction_summary_routes(self):
         with patch('apiserver.api.views.utils.alert_tanner') as alert:

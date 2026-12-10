@@ -3,6 +3,7 @@ logger = logging.getLogger(__name__)
 
 import io
 import json
+import os
 import requests
 import time
 from datetime import datetime, timedelta
@@ -29,6 +30,7 @@ from . import models, serializers, utils_ldap, utils_stats, utils_auth, utils, u
 from .. import settings, secrets
 
 STATIC_FOLDER = 'data/static/'
+MEMBER_PHOTOS_FOLDER = settings.DATA_FOLDER + '/member_photos/'
 
 DISPLAY_TZ = pytz.timezone(settings.DISPLAY_TIMEZONE)
 
@@ -245,17 +247,19 @@ def process_image_upload(upload, crop):
         bottom = top + pic_y * crop['height']/100.0
         pic = pic.crop((left, top, right, bottom))
 
+    os.makedirs(MEMBER_PHOTOS_FOLDER, exist_ok=True)
+
     large = str(uuid4()) + ext
     pic.thumbnail([LARGE_SIZE, LARGE_SIZE], Image.LANCZOS)
-    pic.save(STATIC_FOLDER + large)
+    pic.save(MEMBER_PHOTOS_FOLDER + large)
 
     medium = str(uuid4()) + ext
     pic.thumbnail([MEDIUM_SIZE, MEDIUM_SIZE], Image.LANCZOS)
-    pic.save(STATIC_FOLDER + medium)
+    pic.save(MEMBER_PHOTOS_FOLDER + medium)
 
     small = str(uuid4()) + ext
     pic.thumbnail([SMALL_SIZE, SMALL_SIZE], Image.LANCZOS)
-    pic.save(STATIC_FOLDER + small)
+    pic.save(MEMBER_PHOTOS_FOLDER + small)
 
     return small, medium, large
 
@@ -269,7 +273,7 @@ CARD_TEXT_SIZE_LIMIT = 550
 def gen_card_photo(member):
     card_template = Image.open(CARD_TEMPLATE_FILE)
 
-    member_photo = Image.open(STATIC_FOLDER + member.photo_large)
+    member_photo = Image.open(MEMBER_PHOTOS_FOLDER + member.photo_large)
     member_photo.thumbnail([CARD_PHOTO_SIZE, CARD_PHOTO_SIZE], Image.LANCZOS)
     member_photo = ImageOps.expand(member_photo, border=10)
     mx, my = member_photo.size

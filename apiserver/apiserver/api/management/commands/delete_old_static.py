@@ -23,18 +23,22 @@ class Command(BaseCommand):
             good_files.extend(members.values_list(static_field, flat=True))
 
         count = 0
-        for f in os.listdir(STATIC_FOLDER):
-            if len(f) != 40:
-                self.stdout.write('Skipping: ' + f)
+        for folder in (STATIC_FOLDER, utils.MEMBER_PHOTOS_FOLDER):
+            if not os.path.isdir(folder):
                 continue
 
-            if f[-3:] not in ['jpg', 'pdf', 'png']:
-                self.stdout.write('Skipping: ' + f)
-                continue
+            for f in os.listdir(folder):
+                if len(f) != 40:
+                    self.stdout.write('Skipping: ' + f)
+                    continue
 
-            if f not in good_files:
-                os.remove(STATIC_FOLDER + f)
-                count += 1
+                if f[-3:] not in ['jpg', 'pdf', 'png']:
+                    self.stdout.write('Skipping: ' + f)
+                    continue
+
+                if f not in good_files:
+                    os.remove(folder + f)
+                    count += 1
 
         return count
 

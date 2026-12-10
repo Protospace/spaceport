@@ -1,4 +1,6 @@
 import logging
+import mimetypes
+import os
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -9,6 +11,7 @@ from django.db import transaction
 from django.db.models import Max, F, Count, Q, Sum, Subquery, OuterRef, Prefetch
 from django.db.utils import OperationalError
 from django.utils.crypto import constant_time_compare
+from django.utils.cache import patch_vary_headers
 from django.http import HttpResponse, Http404, FileResponse, HttpResponseServerError
 from django.core.files.base import File
 from django.core.cache import cache
@@ -363,6 +366,58 @@ class MemberViewSet(Base, Retrieve, Update):
             raise Http404
         card_photo = utils.gen_card_photo(member)
         return FileResponse(card_photo, filename='card.jpg')
+
+    @action(detail=True, methods=['get'], permission_classes=[AllowMetadata | IsAuthenticated])
+    def photo(self, request, pk=None):
+        size = request.query_params.get('size', '')
+        if size not in ('small', 'medium', 'large'):
+            raise exceptions.ValidationError(dict(size='Choose small, medium, or large.'))
+
+        member = self.get_object()
+        is_owner = member.user_id == request.user.id
+        is_admin = is_admin_director(request.user)
+
+        try:
+            viewer_member = request.user.member
+        except models.Member.DoesNotExist:
+            viewer_member = None
+
+        if size == 'medium' and not (is_owner or is_admin):
+            raise exceptions.PermissionDenied()
+
+        if size == 'large' and not (
+            is_owner
+            or is_admin
+            or viewer_member and (
+                viewer_member.vetted_date
+                or viewer_member.is_instructor
+                or viewer_member.is_vetter
+            )
+        ):
+            raise exceptions.PermissionDenied()
+
+        filename = getattr(member, 'photo_' + size)
+        if not filename:
+            raise Http404
+
+        photo_path = utils.MEMBER_PHOTOS_FOLDER + filename
+        if not os.path.isfile(photo_path):
+            raise Http404
+
+        try:
+            photo_stream = open(photo_path, 'rb')
+        except OSError:
+            logger.exception('Unable to open member photo: %s', photo_path)
+            raise Http404
+
+        response = FileResponse(
+            photo_stream,
+            filename=os.path.basename(photo_path),
+            content_type=mimetypes.guess_type(photo_path)[0] or 'application/octet-stream',
+        )
+        response['Cache-Control'] = 'private, max-age=300'
+        patch_vary_headers(response, ('Authorization',))
+        return response
 
     @action(detail=True, methods=['get'])
     def member_forms(self, request, pk=None):

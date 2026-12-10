@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Table } from 'semantic-ui-react';
 import { Link } from 'react-router-dom';
 
@@ -166,6 +166,83 @@ export const openAuthenticatedFile = (event, route, token) => {
 		fileWindow.close();
 	});
 };
+
+export function AuthenticatedMemberPhoto(props) {
+	const {
+		memberId,
+		photoName,
+		photoSize,
+		token,
+		alt = '',
+		fallback = '/nophoto.png',
+		loading = 'lazy',
+		...imageProps
+	} = props;
+	const [photoUrl, setPhotoUrl] = useState(fallback);
+	const [shouldLoad, setShouldLoad] = useState(loading !== 'lazy');
+	const imageRef = useRef(null);
+
+	useEffect(() => {
+		if (loading !== 'lazy') {
+			setShouldLoad(true);
+			return;
+		}
+
+		const image = imageRef.current;
+		if (!image || !('IntersectionObserver' in window)) {
+			setShouldLoad(true);
+			return;
+		}
+
+		const observer = new IntersectionObserver(entries => {
+			if (entries.some(entry => entry.isIntersecting)) {
+				setShouldLoad(true);
+				observer.disconnect();
+			}
+		}, { rootMargin: '200px' });
+		observer.observe(image);
+		return () => observer.disconnect();
+	}, [memberId, loading]);
+
+	useEffect(() => {
+		let active = true;
+		let objectUrl;
+		setPhotoUrl(fallback);
+
+		if (!shouldLoad || !memberId || !photoName || !token) {
+			return () => { active = false; };
+		}
+
+		requester(`/members/${memberId}/photo/?size=${photoSize}`, 'GET', token)
+		.then(response => response.blob())
+		.then(blob => {
+			objectUrl = URL.createObjectURL(blob);
+			if (active) {
+				setPhotoUrl(objectUrl);
+			} else {
+				URL.revokeObjectURL(objectUrl);
+			}
+		})
+		.catch(error => {
+			if (active) console.log(error);
+		});
+
+		return () => {
+			active = false;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	}, [memberId, photoName, photoSize, token, shouldLoad, fallback]);
+
+	return (
+		<img
+			{...imageProps}
+			ref={imageRef}
+			src={photoUrl}
+			alt={alt}
+			loading={loading}
+		/>
+	);
+}
 
 // from: https://usehooks.com/useWindowSize/
 export function useWindowSize() {

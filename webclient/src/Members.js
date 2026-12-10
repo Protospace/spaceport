@@ -2,8 +2,8 @@ import React, { useState, useEffect, useReducer } from 'react';
 import { Switch, Route, Link, useParams, useHistory } from 'react-router-dom';
 import moment from 'moment-timezone';
 import './light.css';
-import { Button, Container, Dropdown, Grid, Header, Icon, Image, Input, Item, Segment, Table } from 'semantic-ui-react';
-import { statusColor, getDiscourseLink, isAdmin, isInstructor, BasicTable, staticUrl, requester } from './utils.js';
+import { Button, Container, Dropdown, Grid, Header, Icon, Input, Item, Segment, Table } from 'semantic-ui-react';
+import { statusColor, getDiscourseLink, isAdmin, isInstructor, BasicTable, requester, AuthenticatedMemberPhoto } from './utils.js';
 import { NotFound } from './Misc.js';
 import { AdminMemberInfo, AdminAccounting, AdminMemberPause, AdminMemberForm, AdminMemberCards, AdminMemberTraining, AdminMemberCertifications } from './AdminMembers.js';
 import { AdminMemberTransactions } from './AdminTransactions.js';
@@ -59,6 +59,7 @@ const memberSorts = {
 export function MembersDropdown(props) {
 	const { token, name, onChange, value, initial, autofocus, filterActive } = props;
 	const [response, setResponse] = useState({ results: [] });
+	const [photoUrls, setPhotoUrls] = useState({});
 	const searchDefault = {seq: 0, q: initial || '', sort: 'newest_active'};
 	const [search, setSearch] = useState(searchDefault);
 
@@ -78,11 +79,42 @@ export function MembersDropdown(props) {
 		});
 	}, [search]);
 
+	useEffect(() => {
+		let active = true;
+		const objectUrls = [];
+		setPhotoUrls({});
+
+		Promise.all(response.results.map(x => {
+			const memberId = x.member.id;
+			if (!x.member.photo_small) return [memberId, '/nophoto.png'];
+
+			return requester(`/members/${memberId}/photo/?size=small`, 'GET', token)
+			.then(photoResponse => photoResponse.blob())
+			.then(blob => {
+				const url = URL.createObjectURL(blob);
+				if (active) objectUrls.push(url);
+				else URL.revokeObjectURL(url);
+				return [memberId, active ? url : '/nophoto.png'];
+			})
+			.catch(() => [memberId, '/nophoto.png']);
+		})).then(entries => {
+			if (!active) return;
+			const urls = {};
+			entries.forEach(([memberId, url]) => { urls[memberId] = url; });
+			setPhotoUrls(urls);
+		});
+
+		return () => {
+			active = false;
+			objectUrls.forEach(url => URL.revokeObjectURL(url));
+		};
+	}, [response.results, token]);
+
 	const options = response.results.map((x, i) => ({
 		key: x.member.id,
 		value: x.member.id,
 		text: x.member.preferred_name + ' ' + x.member.last_name,
-		image: { avatar: true, src: x.member.photo_small ? staticUrl + '/' + x.member.photo_small : '/nophoto.png' },
+		image: { avatar: true, alt: `Photo of ${x.member.preferred_name}`, src: photoUrls[x.member.id] || '/nophoto.png' },
 	}));
 
 	return (
@@ -272,7 +304,15 @@ export function Members(props) {
 						{!!response.results.length &&
 							response.results.map((x, i) =>
 								<Item key={x.member.id} as={Link} to={'/members/'+x.member.id}>
-									<Item.Image size='tiny' src={x.member.photo_small ? staticUrl + '/' + x.member.photo_small : '/nophoto.png'} />
+									<Item.Image size='tiny'>
+										<AuthenticatedMemberPhoto
+											memberId={x.member.id}
+											alt={`Photo of ${x.member.preferred_name}`}
+											photoName={x.member.photo_small}
+											photoSize='small'
+											token={token}
+										/>
+									</Item.Image>
 									<Item.Content verticalAlign='top'>
 										<Item.Header>
 											<Icon name='circle' color={statusColor[x.member.status]} />
@@ -341,7 +381,8 @@ export function MemberDetail(props) {
 	const [error, setError] = useState(false);
 	const { token, user } = props;
 	const member = result.member || false;
-	const photo = member?.photo_large || member?.photo_small || false;
+	const photoSize = member?.photo_large ? 'large' : 'small';
+	const photoName = member?.photo_large || member?.photo_small || false;
 
 	useEffect(() => {
 		requester('/search/'+id+'/', 'GET', token)
@@ -431,7 +472,15 @@ export function MemberDetail(props) {
 								<Grid stackable columns={2}>
 									<Grid.Column width={5}>
 										<p>
-											<Image rounded size='medium' src={photo ? staticUrl + '/' + photo : '/nophoto.png'} />
+											<AuthenticatedMemberPhoto
+												className='ui medium rounded image'
+												memberId={member.id}
+												alt={`Photo of ${member.preferred_name}`}
+												photoName={photoName}
+												photoSize={photoSize}
+												token={token}
+												loading='eager'
+											/>
 										</p>
 
 										<>

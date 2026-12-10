@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import tempfile
@@ -153,6 +154,22 @@ class DependencyUpgradeCompatibilityTests(TestCase):
         self.assertIn(b'DTSTART', ical_data)
         self.assertIn(b'DTEND', ical_data)
 
+    def test_process_image_upload_saves_variants_outside_static_folder(self):
+        image_data = io.BytesIO()
+        Image.new('RGB', (600, 600), 'blue').save(image_data, 'JPEG')
+        image_data.seek(0)
+
+        with tempfile.TemporaryDirectory() as photo_folder:
+            with patch.object(utils, 'MEMBER_PHOTOS_FOLDER', photo_folder + os.path.sep):
+                small, medium, large = utils.process_image_upload(image_data, None)
+
+            expected_sizes = ((small, 110), (medium, 220), (large, 600))
+            for filename, expected_width in expected_sizes:
+                photo_path = os.path.join(photo_folder, filename)
+                self.assertTrue(os.path.isfile(photo_path))
+                with Image.open(photo_path) as photo:
+                    self.assertEqual(photo.width, expected_width)
+
     def test_card_photo_generation_uses_supported_text_metrics(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             template_path = os.path.join(temp_dir, 'card-template.jpg')
@@ -165,7 +182,7 @@ class DependencyUpgradeCompatibilityTests(TestCase):
 
             self.member.photo_large = 'portrait.jpg'
             with patch.object(utils, 'CARD_TEMPLATE_FILE', template_path), \
-                 patch.object(utils, 'STATIC_FOLDER', static_dir + os.path.sep):
+                 patch.object(utils, 'MEMBER_PHOTOS_FOLDER', static_dir + os.path.sep):
                 photo = utils.gen_card_photo(self.member)
 
             with Image.open(photo) as generated:

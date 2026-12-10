@@ -3,8 +3,8 @@ import { Link, useParams, useHistory } from 'react-router-dom';
 import moment from 'moment-timezone';
 import QRCode from 'react-qr-code';
 import './light.css';
-import { Button, Container, Divider, Grid, Header, Icon, Image, Message, Popup, Segment, Table } from 'semantic-ui-react';
-import { statusColor, BasicTable, staticUrl, requester, openAuthenticatedFile, isAdmin, DISPLAY_TIMEZONE } from './utils.js';
+import { Button, Container, Divider, Grid, Header, Icon, Message, Popup, Segment, Table } from 'semantic-ui-react';
+import { statusColor, BasicTable, requester, openAuthenticatedFile, AuthenticatedMemberPhoto, isAdmin, DISPLAY_TIMEZONE } from './utils.js';
 import { LoginForm, SignupForm } from './LoginSignup.js';
 import { AccountForm } from './Account.js';
 import { VestaboardForm, SignForm } from './Sign.js';
@@ -60,9 +60,14 @@ function MemberInfo(props) {
 
 			<Grid stackable>
 				<Grid.Column width={5}>
-					<Image
-						size='small'
-						src={member.photo_medium ? staticUrl + '/' + member.photo_medium : '/nophoto.png'}
+					<AuthenticatedMemberPhoto
+						className='ui small image'
+						memberId={member.id}
+						alt={`Photo of ${member.preferred_name}`}
+						photoName={member.photo_medium}
+						photoSize='medium'
+						token={props.token}
+						loading='eager'
 					/>
 				</Grid.Column>
 
