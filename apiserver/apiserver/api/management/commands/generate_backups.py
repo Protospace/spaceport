@@ -8,6 +8,7 @@ from apiserver.api import models
 
 from uuid import uuid4
 import os
+import shutil
 import subprocess
 import time
 
@@ -39,6 +40,15 @@ class Command(BaseCommand):
             file_name = 'spaceport-backup-{}.tar.gz'.format(
                 str(now().date()),
             )
+            pub_key = user.get('pub_key')
+            age_path = shutil.which('age') if pub_key else None
+            if pub_key and not age_path:
+                raise CommandError(
+                    'age is required to encrypt backups. Install age on this server '
+                    'or remove the configured pub_key.'
+                )
+            if pub_key:
+                file_name += '.age'
 
             path_name = str(uuid4())
             backup_dir = os.path.join(settings.BACKUP_FOLDER, path_name)
@@ -52,7 +62,7 @@ class Command(BaseCommand):
             tar_command = [
                 'tar',
                 '-czf',
-                full_name,
+                '-' if pub_key else full_name,
                 '--directory',
                 settings.API_FOLDER,
                 'data/',
@@ -60,7 +70,28 @@ class Command(BaseCommand):
 
             subprocess.run(mkdir_command, check=True)
             os.chmod(backup_dir, 0o700)
-            subprocess.run(tar_command, check=True)
+            if pub_key:
+                tar_process = subprocess.Popen(tar_command, stdout=subprocess.PIPE)
+                try:
+                    age_process = subprocess.Popen(
+                        [age_path, '-r', pub_key, '-o', full_name],
+                        stdin=tar_process.stdout,
+                    )
+                except Exception:
+                    tar_process.stdout.close()
+                    tar_process.wait()
+                    raise
+                tar_process.stdout.close()
+                age_returncode = age_process.wait()
+                tar_returncode = tar_process.wait()
+                if tar_returncode:
+                    raise subprocess.CalledProcessError(tar_returncode, tar_command)
+                if age_returncode:
+                    raise subprocess.CalledProcessError(
+                        age_returncode, ['age', '-r', pub_key, '-o', full_name],
+                    )
+            else:
+                subprocess.run(tar_command, check=True)
 
             cache.set(user['cache_key'], path_name + '/' + file_name)
 

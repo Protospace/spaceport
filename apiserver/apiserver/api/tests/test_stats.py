@@ -1,4 +1,5 @@
 import os
+import subprocess
 import tarfile
 import tempfile
 from datetime import datetime, timedelta
@@ -51,6 +52,30 @@ class StatsTests(TestCase):
         fields = dict(course=course, datetime=datetime, cost=0)
         fields.update(session_fields)
         return models.Session.objects.create(**fields)
+
+    def generate_test_backup(self, temp_dir, user, cache_key='test-backup-path'):
+        api_dir = os.path.join(temp_dir, 'api')
+        data_dir = os.path.join(api_dir, 'data')
+        os.makedirs(os.path.join(data_dir, 'static'))
+        backup_dir = os.path.join(temp_dir, 'backups')
+        os.makedirs(backup_dir)
+        with open(os.path.join(data_dir, 'fixture.txt'), 'w') as data_file:
+            data_file.write('backup fixture contents')
+
+        user = dict(
+            name='stats.backup',
+            backup_id='backup-id',
+            cache_key=cache_key,
+            **user
+        )
+        with patch.dict(secrets.BACKUP_TOKENS, {'test-token': user}, clear=True), \
+             patch.object(settings, 'API_FOLDER', api_dir), \
+             patch.object(settings, 'DATA_FOLDER', data_dir), \
+             patch.object(settings, 'BACKUP_FOLDER', backup_dir):
+            call_command('generate_backups')
+
+        relative_path = cache.get(cache_key)
+        return backup_dir, relative_path
 
     def test_calc_next_events_and_upcoming_class_count(self):
         current = now()
@@ -472,6 +497,7 @@ class StatsTests(TestCase):
             relative_path = cache.get('stats-backup-path')
             self.assertIsNotNone(relative_path)
             self.assertIsNone(cache.get('canary-backup-path'))
+            self.assertTrue(relative_path.endswith('.tar.gz'))
             archive_path = os.path.join(backup_dir, relative_path)
             self.assertTrue(os.path.isfile(archive_path))
             backup_subdir = os.path.dirname(archive_path)
@@ -480,6 +506,92 @@ class StatsTests(TestCase):
                 self.assertIn('data/fixture.txt', archive.getnames())
                 extracted = archive.extractfile('data/fixture.txt')
                 self.assertEqual(extracted.read(), b'backup fixture contents')
+
+    def test_generate_backups_encrypts_for_user_with_pub_key_when_age_is_available(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            fake_bin = os.path.join(temp_dir, 'bin')
+            os.makedirs(fake_bin)
+            age_path = os.path.join(fake_bin, 'age')
+            with open(age_path, 'w') as age_script:
+                age_script.write(
+                    '#!/bin/sh\n'
+                    '[ "$1" = "-r" ] && [ "$2" = "age1testrecipient" ] && [ "$3" = "-o" ] || exit 2\n'
+                    'cat > "$4"\n'
+                )
+            os.chmod(age_path, 0o755)
+
+            with patch.dict(os.environ, {
+                'PATH': fake_bin + os.pathsep + os.environ['PATH'],
+            }):
+                backup_dir, relative_path = self.generate_test_backup(
+                    temp_dir, {'pub_key': 'age1testrecipient'},
+                )
+
+            self.assertTrue(relative_path.endswith('.tar.gz.age'))
+            archive_path = os.path.join(backup_dir, relative_path)
+            with tarfile.open(archive_path, 'r:gz') as archive:
+                self.assertIn('data/fixture.txt', archive.getnames())
+
+    def test_generate_backups_fails_if_age_is_not_installed(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(generate_backups.shutil, 'which', return_value=None):
+                with self.assertRaisesMessage(
+                    generate_backups.CommandError,
+                    'Install age on this server',
+                ):
+                    self.generate_test_backup(
+                        temp_dir, {'pub_key': 'age1testrecipient'},
+                    )
+
+    @patch('apiserver.api.management.commands.generate_backups.shutil.which', return_value='age')
+    def test_generate_backups_raises_when_age_fails(self, _which):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tar_stdout = tempfile.TemporaryFile()
+            tar_process = Mock(stdout=tar_stdout)
+            tar_process.wait.return_value = 0
+            age_process = Mock()
+            age_process.wait.return_value = 1
+
+            with patch.object(
+                generate_backups.subprocess, 'run',
+                side_effect=lambda command, **kwargs: os.mkdir(command[1]),
+            ):
+                with patch.object(
+                    generate_backups.subprocess, 'Popen',
+                    side_effect=[tar_process, age_process],
+                ):
+                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                        self.generate_test_backup(
+                            temp_dir, {'pub_key': 'age1testrecipient'},
+                        )
+
+            self.assertEqual(raised.exception.returncode, 1)
+            self.assertEqual(age_process.wait.call_count, 1)
+
+    @patch('apiserver.api.management.commands.generate_backups.shutil.which', return_value='age')
+    def test_generate_backups_raises_when_tar_fails_for_encrypted_backup(self, _which):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            tar_stdout = tempfile.TemporaryFile()
+            tar_process = Mock(stdout=tar_stdout)
+            tar_process.wait.return_value = 2
+            age_process = Mock()
+            age_process.wait.return_value = 0
+
+            with patch.object(
+                generate_backups.subprocess, 'run',
+                side_effect=lambda command, **kwargs: os.mkdir(command[1]),
+            ):
+                with patch.object(
+                    generate_backups.subprocess, 'Popen',
+                    side_effect=[tar_process, age_process],
+                ):
+                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                        self.generate_test_backup(
+                            temp_dir, {'pub_key': 'age1testrecipient'},
+                        )
+
+            self.assertEqual(raised.exception.returncode, 2)
+            self.assertEqual(tar_process.wait.call_count, 1)
 
     def test_backup_route_serves_file_and_records_download_time(self):
         today = now().date()
