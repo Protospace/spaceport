@@ -34,7 +34,7 @@ Charts Link Should Navigate
 
 Gallery Requires Login Message Should Be Visible
     Page Should Contain Text    Please login
-    Page Should Contain Text    [gallery]
+    Page Should Contain Text    [public gallery]
 
 Footer And Support Links Should Be Visible
     Page Should Contain Text    Created and hosted by Protospace members for Protospace members.

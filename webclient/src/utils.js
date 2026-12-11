@@ -4,14 +4,20 @@ import { Link } from 'react-router-dom';
 
 export const randomString = () => Math.random().toString(36).substr(2, 10);
 
-export const apiUrl = window.location.port ?
+const apiUrlOverride = process.env.REACT_APP_API_URL;
+const staticUrlOverride = process.env.REACT_APP_STATIC_URL;
+
+export const apiUrl = apiUrlOverride ? apiUrlOverride.replace(/\/$/, '') : window.location.port ?
 	'http://' + window.location.hostname + ':8000'
 :
 	window.location.protocol + '//api.' + window.location.hostname;
-export const staticUrl = window.location.port ?
-	'http://' + window.location.hostname + ':8000/static'
+export const staticUrl = staticUrlOverride ? staticUrlOverride.replace(/\/$/, '') : apiUrlOverride ?
+	apiUrl + '/static'
 :
-	window.location.protocol + '//static.' + window.location.hostname;
+	window.location.port ?
+		'http://' + window.location.hostname + ':8000/static'
+	:
+		window.location.protocol + '//static.' + window.location.hostname;
 
 export const DISPLAY_TIMEZONE = process.env.REACT_APP_DISPLAY_TIMEZONE || 'America/Edmonton';
 

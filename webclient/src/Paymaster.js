@@ -7,7 +7,7 @@ import { MembersDropdown } from './Members.js';
 import { requester } from './utils.js';
 
 export function PayWithProtocoin(props) {
-	const { token, user, refreshUser, amount, onSuccess, custom } = props;
+	const { token, user, refreshUser, amount, onSuccess, custom, testId } = props;
 	const member = user.member;
 	const [error, setError] = useState({});
 	const [loading, setLoading] = useState(false);
@@ -37,7 +37,7 @@ export function PayWithProtocoin(props) {
 	};
 
 	return (
-		<Form onSubmit={handleSubmit}>
+		<Form onSubmit={handleSubmit} data-testid={testId}>
 			<Form.Button disabled={!amount} color='green' loading={loading} error={error.amount || error.balance}>
 				Pay with Protocoin
 			</Form.Button>
@@ -216,6 +216,7 @@ export function Paymaster(props) {
 					<div className='pay-custom'>
 						<Input
 							fluid
+							aria-label='Consumables amount'
 							label={{ basic: true, content: '$' }}
 							labelPosition='left'
 							value={consumables}
@@ -226,6 +227,7 @@ export function Paymaster(props) {
 					<div className='bottomMargin'>
 						Please explain what you bought:<br/>
 						<Input
+							aria-label='Consumables memo'
 							value={consumablesMemo}
 							maxLength={50}
 							onChange={(e, v) => setConsumablesMemo(v.value)}
@@ -243,6 +245,7 @@ export function Paymaster(props) {
 						amount={consumables}
 						onSuccess={() => setConsumables('')}
 						custom={{ category: 'Consumables', memo: consumablesMemo }}
+						testId='pay-consumables-form'
 					/>
 				</Grid.Column>
 				<Grid.Column>
@@ -282,6 +285,7 @@ export function Paymaster(props) {
 						amount={donate}
 						onSuccess={() => setDonate('')}
 						custom={{ category: 'Donation', memo: memo }}
+						testId='pay-donation-form'
 					/>
 				</Grid.Column>
 			</Grid>
