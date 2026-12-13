@@ -2095,9 +2095,19 @@ class ProtocoinViewSet(Base):
                 squareinches = float(request.data['paper_sqi'])
                 squaremetres = squareinches / 1550.0
 
-                try:
+                if paper_name in PAPER_COSTS:
                     cost = squaremetres * PAPER_COSTS[paper_name]
-                except KeyError:
+                elif 'canvas' in paper_name.lower():
+                    cost = squaremetres * PAPER_COSTS['Canvas']
+                    msg = 'Job {}: assumed "Canvas" for paper: {}'.format(job_uuid, paper_name)
+                    utils.alert_tanner(msg)
+                    logger.info(msg)
+                elif 'photo' in paper_name.lower():
+                    cost = squaremetres * PAPER_COSTS['Photo Gloss Paper']
+                    msg = 'Job {}: assumed "Photo Gloss Paper" for paper: {}'.format(job_uuid, paper_name)
+                    utils.alert_tanner(msg)
+                    logger.info(msg)
+                else:
                     cost = squaremetres * DEFAULT_PAPER_PROTOCOIN_PER_M
                     msg = 'Job {}: unknown paper name: {}'.format(job_uuid, paper_name)
                     utils.alert_tanner(msg)
