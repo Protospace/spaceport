@@ -34,9 +34,6 @@ class Member(models.Model):
     phone = models.CharField(default='', max_length=32, null=True)
     emergency_contact_name = models.CharField(default='', max_length=64, blank=True)
     emergency_contact_phone = models.CharField(default='', max_length=32, blank=True)
-    birthdate = models.DateField(blank=True, null=True)
-    is_minor = models.BooleanField(default=False)
-    guardian_name = models.CharField(max_length=32, blank=True, null=True)
     public_bio = models.CharField(max_length=512, blank=True)
     private_notes = models.CharField(max_length=512, blank=True)
 
