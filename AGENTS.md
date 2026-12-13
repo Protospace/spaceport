@@ -4,7 +4,7 @@ Member portal for Protospace hackerspace. Tracks membership, courses, training, 
 
 ## Tech Stack
 
-- **Backend**: Django 3.1 + Django REST Framework (`/apiserver`), SQLite, memcached
+- **Backend**: Django 5.2 LTS + Django REST Framework (`/apiserver`), SQLite, memcached
 - **Frontend**: React 16 (CRA) + Semantic UI React (`/webclient`), Yarn
 - **Auth**: Token-based (rest_auth), OIDC provider
 - **Other services**: Auth server (`/authserver`), LDAP server (`/ldapserver`)
