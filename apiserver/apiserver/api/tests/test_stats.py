@@ -464,48 +464,13 @@ class StatsTests(TestCase):
         self.assertEqual(remove_calls['protospace_members'], ['former_user'])
         self.assertEqual(remove_calls['directors_current'], ['former_user'])
 
-    def test_generate_backups_creates_archive_and_sets_download_cache_path(self):
-        tokens = {
-            'test-token': {
-                'name': 'stats.backup',
-                'backup_id': 'backup-id',
-                'cache_key': 'stats-backup-path',
-            },
-            'canary-token': {
-                'name': 'null',
-                'backup_id': 'canary-id',
-                'cache_key': 'canary-backup-path',
-            },
-        }
+    def test_generate_backups_requires_pub_key(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            api_dir = os.path.join(temp_dir, 'api')
-            data_dir = os.path.join(api_dir, 'data')
-            static_dir = os.path.join(data_dir, 'static')
-            backup_dir = os.path.join(temp_dir, 'backups')
-            os.makedirs(static_dir)
-            os.makedirs(backup_dir)
-            with open(os.path.join(data_dir, 'fixture.txt'), 'w') as data_file:
-                data_file.write('backup fixture contents')
-
-            with patch.dict(secrets.BACKUP_TOKENS, tokens, clear=True), \
-                 patch.object(settings, 'API_FOLDER', api_dir), \
-                 patch.object(settings, 'DATA_FOLDER', data_dir), \
-                 patch.object(settings, 'BACKUP_FOLDER', backup_dir):
-                call_command('generate_backups')
-
-            self.assertTrue(models.MetaInfo.objects.filter(id=0).exists())
-            relative_path = cache.get('stats-backup-path')
-            self.assertIsNotNone(relative_path)
-            self.assertIsNone(cache.get('canary-backup-path'))
-            self.assertTrue(relative_path.endswith('.tar.gz'))
-            archive_path = os.path.join(backup_dir, relative_path)
-            self.assertTrue(os.path.isfile(archive_path))
-            backup_subdir = os.path.dirname(archive_path)
-            self.assertEqual(os.stat(backup_subdir).st_mode & 0o777, 0o700)
-            with tarfile.open(archive_path, 'r:gz') as archive:
-                self.assertIn('data/fixture.txt', archive.getnames())
-                extracted = archive.extractfile('data/fixture.txt')
-                self.assertEqual(extracted.read(), b'backup fixture contents')
+            with self.assertRaisesMessage(
+                generate_backups.CommandError,
+                'Backup user stats.backup is missing a required pub_key',
+            ):
+                self.generate_test_backup(temp_dir, {})
 
     def test_generate_backups_encrypts_for_user_with_pub_key_when_age_is_available(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -550,7 +515,10 @@ class StatsTests(TestCase):
             tar_process = Mock(stdout=tar_stdout)
             tar_process.wait.return_value = 0
             age_process = Mock()
-            age_process.wait.return_value = 1
+            age_process.returncode = 1
+            age_process.communicate.return_value = (
+                None, b'age: error: unknown recipient type: "x"',
+            )
 
             with patch.object(
                 generate_backups.subprocess, 'run',
@@ -560,13 +528,16 @@ class StatsTests(TestCase):
                     generate_backups.subprocess, 'Popen',
                     side_effect=[tar_process, age_process],
                 ):
-                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                    with self.assertRaisesMessage(
+                        generate_backups.CommandError,
+                        'age: error: unknown recipient type',
+                    ):
                         self.generate_test_backup(
                             temp_dir, {'pub_key': 'age1testrecipient'},
                         )
 
-            self.assertEqual(raised.exception.returncode, 1)
-            self.assertEqual(age_process.wait.call_count, 1)
+            age_process.communicate.assert_called_once_with()
+            self.assertEqual(tar_process.wait.call_count, 1)
 
     @patch('apiserver.api.management.commands.generate_backups.shutil.which', return_value='age')
     def test_generate_backups_raises_when_tar_fails_for_encrypted_backup(self, _which):
@@ -575,7 +546,8 @@ class StatsTests(TestCase):
             tar_process = Mock(stdout=tar_stdout)
             tar_process.wait.return_value = 2
             age_process = Mock()
-            age_process.wait.return_value = 0
+            age_process.returncode = 0
+            age_process.communicate.return_value = (None, b'')
 
             with patch.object(
                 generate_backups.subprocess, 'run',
@@ -585,12 +557,15 @@ class StatsTests(TestCase):
                     generate_backups.subprocess, 'Popen',
                     side_effect=[tar_process, age_process],
                 ):
-                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                    with self.assertRaisesMessage(
+                        generate_backups.CommandError,
+                        'tar failed to create backup for stats.backup',
+                    ):
                         self.generate_test_backup(
                             temp_dir, {'pub_key': 'age1testrecipient'},
                         )
 
-            self.assertEqual(raised.exception.returncode, 2)
+            age_process.communicate.assert_called_once_with()
             self.assertEqual(tar_process.wait.call_count, 1)
 
     def test_backup_route_serves_file_and_records_download_time(self):

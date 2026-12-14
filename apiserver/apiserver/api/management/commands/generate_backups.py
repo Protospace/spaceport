@@ -21,9 +21,20 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def generate_backups(self):
-        backup_users = secrets.BACKUP_TOKENS.values()
-        count = 0
+        backup_users = list(secrets.BACKUP_TOKENS.values())
+        for user in backup_users:
+            if not user.get('pub_key'):
+                raise CommandError(
+                    'Backup user {} is missing a required pub_key.'.format(user['name'])
+                )
 
+        age_path = shutil.which('age')
+        if not age_path:
+            raise CommandError(
+                'age is required to encrypt backups. Install age on this server.'
+            )
+
+        count = 0
         for user in backup_users:
             models.MetaInfo.objects.update_or_create(
                 id=0,
@@ -37,18 +48,10 @@ class Command(BaseCommand):
             if user['name'] == 'null':  # reset the canaries for data-at-rest
                 continue
 
-            file_name = 'spaceport-backup-{}.tar.gz'.format(
+            file_name = 'spaceport-backup-{}.tar.gz.age'.format(
                 str(now().date()),
             )
-            pub_key = user.get('pub_key')
-            age_path = shutil.which('age') if pub_key else None
-            if pub_key and not age_path:
-                raise CommandError(
-                    'age is required to encrypt backups. Install age on this server '
-                    'or remove the configured pub_key.'
-                )
-            if pub_key:
-                file_name += '.age'
+            pub_key = user['pub_key']
 
             path_name = str(uuid4())
             backup_dir = os.path.join(settings.BACKUP_FOLDER, path_name)
@@ -62,7 +65,7 @@ class Command(BaseCommand):
             tar_command = [
                 'tar',
                 '-czf',
-                '-' if pub_key else full_name,
+                '-',
                 '--directory',
                 settings.API_FOLDER,
                 'data/',
@@ -70,28 +73,40 @@ class Command(BaseCommand):
 
             subprocess.run(mkdir_command, check=True)
             os.chmod(backup_dir, 0o700)
-            if pub_key:
-                tar_process = subprocess.Popen(tar_command, stdout=subprocess.PIPE)
-                try:
-                    age_process = subprocess.Popen(
-                        [age_path, '-r', pub_key, '-o', full_name],
-                        stdin=tar_process.stdout,
-                    )
-                except Exception:
-                    tar_process.stdout.close()
-                    tar_process.wait()
-                    raise
+            tar_process = subprocess.Popen(
+                tar_command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                age_process = subprocess.Popen(
+                    [age_path, '-r', pub_key, '-o', full_name],
+                    stdin=tar_process.stdout,
+                    stderr=subprocess.PIPE,
+                )
+            except Exception:
                 tar_process.stdout.close()
-                age_returncode = age_process.wait()
-                tar_returncode = tar_process.wait()
-                if tar_returncode:
-                    raise subprocess.CalledProcessError(tar_returncode, tar_command)
-                if age_returncode:
-                    raise subprocess.CalledProcessError(
-                        age_returncode, ['age', '-r', pub_key, '-o', full_name],
+                tar_process.wait()
+                raise
+            tar_process.stdout.close()
+            _, age_stderr = age_process.communicate()
+            age_returncode = age_process.returncode
+            tar_returncode = tar_process.wait()
+            if age_returncode:
+                error_message = age_stderr.decode('utf-8', 'replace').strip()
+                raise CommandError(
+                    'age failed to encrypt backup for {} (exit status {}): {}. '
+                    'Check the configured pub_key.'.format(
+                        user['name'], age_returncode,
+                        error_message or 'unknown age error',
                     )
-            else:
-                subprocess.run(tar_command, check=True)
+                )
+            if tar_returncode:
+                raise CommandError(
+                    'tar failed to create backup for {} (exit status {}).'.format(
+                        user['name'], tar_returncode,
+                    )
+                )
 
             cache.set(user['cache_key'], path_name + '/' + file_name)
 
