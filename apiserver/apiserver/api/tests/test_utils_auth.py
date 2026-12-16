@@ -19,7 +19,8 @@ class UtilsAuthTimeoutTests(SimpleTestCase):
 
         self.assertEqual(result, 200)
 
-    def test_other_discourse_calls_propagate_timeout(self):
+    def test_other_discourse_calls_assume_success_on_timeout(self):
         with patch('apiserver.api.utils_auth.requests.post', side_effect=Timeout('timed out')):
-            with self.assertRaises(Timeout):
-                utils_auth.add_discourse_group_members('members', ['test.user'])
+            result = utils_auth.add_discourse_group_members('members', ['test.user'])
+
+        self.assertEqual(result, 200)
