@@ -4,6 +4,7 @@ logger = logging.getLogger(__name__)
 import requests
 import random
 import string
+import time
 from requests.exceptions import Timeout
 
 from apiserver import secrets
@@ -65,7 +66,25 @@ def delete_discourse_test_user(username):
     return auth_api(secrets.DISCOURSE_AUTH_API_URL + 'delete-discourse-test-user', data=data)
 
 
+def _time_discourse_operation(name, operation, *args):
+    start_time = time.monotonic()
+    try:
+        return operation(*args)
+    finally:
+        duration = time.monotonic() - start_time
+        logger.info('Discourse integration operation "%s" duration: %.3f seconds', name, duration)
+
+
 def test_discourse_integration():
+    start_time = time.monotonic()
+    try:
+        return _run_discourse_integration_test()
+    finally:
+        duration = time.monotonic() - start_time
+        logger.info('Discourse integration test duration: %.3f seconds', duration)
+
+
+def _run_discourse_integration_test():
     if not discourse_is_configured():
         logger.info('Discourse not configured, skipping integration test.')
         return False
@@ -81,7 +100,7 @@ def test_discourse_integration():
 
     logger.info('Creating test user: %s, email: %s', data['username'], data['email'])
 
-    if set_discourse_password(data) != 200:
+    if _time_discourse_operation('create user', set_discourse_password, data) != 200:
         utils.alert_tanner('Discourse integration test: problem creating user!')
         return False
 
@@ -89,32 +108,38 @@ def test_discourse_integration():
 
     logger.info('Changing test user\'s password...')
 
-    if set_discourse_password(data) != 200:
+    if _time_discourse_operation('change password', set_discourse_password, data) != 200:
         utils.alert_tanner('Discourse integration test: problem changing password!')
         return False
 
     new_username = 'test.auth' + rand()
     logger.info('Changing test user\'s username to %s...', new_username)
 
-    if change_discourse_username(data['username'], new_username) != 200:
+    if _time_discourse_operation(
+        'change username', change_discourse_username, data['username'], new_username,
+    ) != 200:
         utils.alert_tanner('Discourse integration test: problem changing username!')
         return False
 
     logger.info('Adding test user to group...')
 
-    if add_discourse_group_members('protospace_members', [new_username]) != 200:
+    if _time_discourse_operation(
+        'add to group', add_discourse_group_members, 'protospace_members', [new_username],
+    ) != 200:
         utils.alert_tanner('Discourse integration test: problem adding to group!')
         return False
 
     logger.info('Removing test user to group...')
 
-    if remove_discourse_group_members('protospace_members', [new_username]) != 200:
+    if _time_discourse_operation(
+        'remove from group', remove_discourse_group_members, 'protospace_members', [new_username],
+    ) != 200:
         utils.alert_tanner('Discourse integration test: problem removing from group!')
         return False
 
     logger.info('Deleting test user...')
 
-    if delete_discourse_test_user(new_username) != 200:
+    if _time_discourse_operation('delete user', delete_discourse_test_user, new_username) != 200:
         utils.alert_tanner('Discourse integration test: problem deleting test user!')
         return False
 
