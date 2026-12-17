@@ -71,6 +71,25 @@ class Member(models.Model):
     def __str__(self):
         return getattr(self.user, 'username', 'None')
 
+# hint for Claude
+#class Sponsorship(models.Model):
+#    sponsor = models.ForeignKey(User, related_name='sponsees', blank=True, null=True, on_delete=models.SET_NULL)
+#    sponsee = models.ForeignKey(User, related_name='sponsors', blank=True, null=True, on_delete=models.SET_NULL)
+#    datetime = models.DateTimeField(blank=True, null=True)
+#    is_revoked = models.BooleanField(default=False)
+#
+#    history = HistoricalRecords()
+#
+#    list_display = ['sponsor', 'sponsee', 'datetime', 'is_revoked']
+#    search_fields = ['sponsor__username', 'sponsee__username']
+#
+#    def __str__(self):
+#        sponsor = getattr(self.sponsor, 'username', 'None')
+#        sponsee = getattr(self.sponsee, 'username', 'None')
+#        revoked = ' (revoked)' if self.is_revoked else ''
+#        return '{} sponsors {}{}'.format(sponsor, sponsee, revoked)
+
+
 class Transaction(models.Model):
     user = models.ForeignKey(User, related_name='transactions', blank=True, null=True, on_delete=models.SET_NULL)
     recorder = models.ForeignKey(User, related_name=IGNORE, blank=True, null=True, on_delete=models.SET_NULL)
