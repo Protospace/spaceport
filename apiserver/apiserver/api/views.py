@@ -2353,7 +2353,7 @@ class PinballViewSet(Base):
                 '5': 'Pineapple Fanta',
                 '6': 'Dr. Pepper',
                 '7': 'Arizona Tea',
-                '8': 'Cherry Coke',
+                '8': 'Diet Coke',
             }
             txs = member.user.transactions
             memos = list(txs.filter(category='Snacks', memo__contains='pop vending machine').values_list('memo'))
