@@ -344,7 +344,7 @@ export function AdminMemberPause(props) {
 								<Form.Checkbox
 									name='told1'
 									checked={told1}
-									label='Told member to get re-vetted'
+									label='Told member to get re-vetted + take NMO'
 									required
 									onChange={(e, v) => setTold1(v.checked)}
 								/>
@@ -353,11 +353,13 @@ export function AdminMemberPause(props) {
 								<Form.Checkbox
 									name='told2'
 									value={told2}
-									label='Collected payment for member dues'
+									label='Recorded payment for member dues'
 									required
 									onChange={(e, v) => setTold2(v.checked)}
 								/>
 							</div>
+
+							<p>Note: if the payment occured before today, you'll need to adjust the "Current Start Date" to match the payment date after unpausing.</p>
 
 							<Button onClick={handleUnpause} loading={loading} disabled={!told1 || !told2}>
 								Unpause
@@ -388,6 +390,10 @@ export function AdminMemberPause(props) {
 									/>
 								</div>
 
+								<p>Note: if the payment occured before today, you'll need to adjust the "Current Start Date" after unpausing.</p>
+
+								<p>You probably want to set it back to the original start date of {result.member.current_start_date} (copy this) so that the accounting is continous. Unless you are forgiving back-dues (treating them like they were paused), in which case you should set the Current Start Date to the most recent transactions's date.</p>
+
 								<Button onClick={handleUnpause} loading={loading} disabled={!told1 || !told2}>
 									Unpause
 								</Button>
@@ -397,6 +403,8 @@ export function AdminMemberPause(props) {
 								<p>
 									{result.member.preferred_name} was paused on {result.member.paused_date} by a Director or admin.
 								</p>
+
+								<p>Note: if their payment occured before today, you'll need to adjust the "Current Start Date" to match the payment date after unpausing.</p>
 
 								<Button onClick={handleUnpause} loading={loading}>
 									Unpause
@@ -512,11 +520,13 @@ export function AdminMemberForm(props) {
 
 				<Form.Input
 					label='Current Start Date'
+					disabled={!!result.member.paused_date}
 					{...makeProps('current_start_date')}
 				/>
 
 				<Form.Input
 					label='Vetted Date'
+					disabled={!!result.member.paused_date}
 					{...makeProps('vetted_date')}
 				/>
 
