@@ -193,7 +193,7 @@ export function Balloon(props) {
 						.pathPointLng(p => p.lng)
 						.pathPointAlt(p => p.altitudeFt / 20902231) // Earth radius in feet
 						.pathStroke(2)
-						.pathColor(() => 'rgba(255, 100, 50, 1.0)')
+						.pathColor(() => 'rgba(100, 255, 50, 1.0)')
 						.pathTransitionDuration(0)
 						.labelText(() => '')
 						.labelLat(p => p.lat)
@@ -258,7 +258,7 @@ export function Balloon(props) {
 
 	useEffect(() => {
 		if (globeInstanceRef.current) {
-			globeInstanceRef.current.labelColor(p => (hoveredLabel && p.time === hoveredLabel.time) ? 'rgba(255, 100, 50, 1.0)' : 'rgba(255, 100, 50, 0.60)');
+			globeInstanceRef.current.labelColor(p => (hoveredLabel && p.time === hoveredLabel.time) ? 'rgba(100, 255, 50, 1.0)' : 'rgba(100, 255, 50, 0.60)');
 		}
 	}, [hoveredLabel]);
 
