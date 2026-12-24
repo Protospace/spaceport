@@ -34,6 +34,7 @@ DEFAULTS = {
     'closing': {},
     'printer3d': {},
     'solar': {},
+    'protoballoon': {},
     'shopping_list': [],
     'maintenance_list': [],
 }

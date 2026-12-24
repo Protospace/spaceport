@@ -269,13 +269,14 @@ class StatsTests(TestCase):
         cache.set('classes_week', [{'class': 'Cached class'}])
         cache.set('alarm', {'data': 'TRIGGERED'})
         cache.set('autoscan', 'secret state')
+        balloon_stats = {'last': {'time': '2026-01-01T00:00:00Z'}}
+        cache.set('protoballoon', balloon_stats)
         removed_stats_keys = (
             'paused_count',
             'green_count',
             'bay_108_temp',
             'bay_110_temp',
             'scanner3d',
-            'protoballoon',
         )
         for key in removed_stats_keys:
             cache.set(key, 'stale cached value')
@@ -286,6 +287,7 @@ class StatsTests(TestCase):
         self.assertEqual(response.data['card_scans'], 8)
         self.assertEqual(response.data['alarm'], {'data': 'TRIGGERED'})
         self.assertEqual(response.data['autoscan'], 'secret state')
+        self.assertEqual(response.data['protoballoon'], balloon_stats)
         for key in removed_stats_keys:
             self.assertNotIn(key, response.data)
 
